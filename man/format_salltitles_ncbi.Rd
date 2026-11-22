@@ -33,9 +33,9 @@ labels such as \code{"environmental samples"}, \code{"metagenome"}, and
 \code{"Incertae Sedis"}, are replaced by \code{unknown} without regard to case.}
 
 \item{include_kingdom}{Logical. If \code{TRUE} (the default), include the NCBI
-kingdom rank as \code{k_} between domain and phylum. Bacterial and archaeal
+kingdom rank as \code{k__} between domain and phylum. Bacterial and archaeal
 lineages commonly have no kingdom node, so this field is often
-\code{k_Unknown}. If \code{FALSE}, return the seven ranks domain, phylum, class,
+\code{k__Unknown}. If \code{FALSE}, return the seven ranks domain, phylum, class,
 order, family, genus, and species.}
 
 \item{threads}{A positive integer giving the maximum number of worker
@@ -48,7 +48,7 @@ back to one worker.}
 \value{
 A character vector with the same length and names as \code{staxids}.
 With \code{include_kingdom = TRUE}, resolved values have the form
-\code{d_Domain|k_Kingdom|p_Phylum|c_Class|o_Order|f_Family|g_Genus|s_Species}.
+\verb{d__Domain;k__Kingdom;p__Phylum;c__Class;o__Order;f__Family;g__Genus;s__Species}.
 Missing or empty TaxIDs return \code{NA_character_}; valid TaxIDs with absent
 ranks use \code{unknown} for those ranks.
 }
@@ -68,16 +68,16 @@ is the BLAST \code{staxids} field plus an NCBI taxonomy dump.
 
 The output prefixes mean:
 \itemize{
-\item \code{d_}: domain. Both current NCBI \code{domain} nodes and legacy
+\item \code{d__}: domain. Both current NCBI \code{domain} nodes and legacy
 \code{superkingdom} nodes are mapped here.
-\item \code{k_}: kingdom. This optional rank is most informative for eukaryotes and
+\item \code{k__}: kingdom. This optional rank is most informative for eukaryotes and
 is commonly absent from bacterial and archaeal lineages.
-\item \code{p_}: phylum.
-\item \code{c_}: class.
-\item \code{o_}: order.
-\item \code{f_}: family.
-\item \code{g_}: genus.
-\item \code{s_}: species.
+\item \code{p__}: phylum.
+\item \code{c__}: class.
+\item \code{o__}: order.
+\item \code{f__}: family.
+\item \code{g__}: genus.
+\item \code{s__}: species.
 }
 
 The NCBI legacy taxonomy dump can be downloaded from

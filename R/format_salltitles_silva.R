@@ -22,7 +22,7 @@
 #'
 #' @return A character vector with the same length and names as `x`. Non-empty
 #'   inputs are returned in the following form:
-#'   `d_Domain|p_Phylum|c_Class|o_Order|f_Family|g_Genus|s_Species`.
+#'   `d__Domain;p__Phylum;c__Class;o__Order;f__Family;g__Genus;s__Species`.
 #'   `NA` and empty input values return `NA_character_`. Taxonomies containing
 #'   fewer than seven ranks are padded with `unknown`; content beyond the
 #'   seventh semicolon-delimited field is retained in the species field.
@@ -30,20 +30,20 @@
 #' @details
 #' The output prefixes describe these taxonomic ranks:
 #'
-#' * `d_`: domain, the highest rank used here, for example `Bacteria`,
+#' * `d__`: domain, the highest rank used here, for example `Bacteria`,
 #'   `Archaea`, or `Eukaryota`.
-#' * `p_`: phylum, for example `Pseudomonadota`.
-#' * `c_`: class, for example `Gammaproteobacteria`.
-#' * `o_`: order, for example `Burkholderiales`.
-#' * `f_`: family, for example `Hydrogenophilaceae`.
-#' * `g_`: genus, for example `Thiobacillus`.
-#' * `s_`: species or the most specific organism label supplied by the
+#' * `p__`: phylum, for example `Pseudomonadota`.
+#' * `c__`: class, for example `Gammaproteobacteria`.
+#' * `o__`: order, for example `Burkholderiales`.
+#' * `f__`: family, for example `Hydrogenophilaceae`.
+#' * `g__`: genus, for example `Thiobacillus`.
+#' * `s__`: species or the most specific organism label supplied by the
 #'   reference database.
 #'
 #' A single underscore is used to match the requested ONTools output format.
 #' This differs from conventions such as `d__Bacteria` or `k__Bacteria` used
-#' by some QIIME 2 and microbiome tools. In particular, `d_` means domain;
-#' `g_` is reserved for genus.
+#' by some QIIME 2 and microbiome tools. In particular, `d__` means domain;
+#' `g__` is reserved for genus.
 #'
 #' This function standardizes labels but does not assess whether a BLAST hit is
 #' taxonomically reliable. Identity, query coverage, E-value, bit score, and
@@ -124,7 +124,7 @@ format_salltitles_silva <- function(x,
       taxonomy[normalize_rank] <- unknown
     }
 
-    paste0(prefixes, "_", taxonomy, collapse = "|")
+    paste0(prefixes, "__", taxonomy, collapse = ";")
   }, character(1L), USE.NAMES = FALSE)
 
   names(formatted) <- names(x)

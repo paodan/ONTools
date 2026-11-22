@@ -27,7 +27,7 @@ trimming surrounding whitespace.}
 \value{
 A character vector with the same length and names as \code{x}. Non-empty
 inputs are returned in the following form:
-\code{d_Domain|p_Phylum|c_Class|o_Order|f_Family|g_Genus|s_Species}.
+\verb{d__Domain;p__Phylum;c__Class;o__Order;f__Family;g__Genus;s__Species}.
 \code{NA} and empty input values return \code{NA_character_}. Taxonomies containing
 fewer than seven ranks are padded with \code{unknown}; content beyond the
 seventh semicolon-delimited field is retained in the species field.
@@ -41,21 +41,21 @@ value.
 \details{
 The output prefixes describe these taxonomic ranks:
 \itemize{
-\item \code{d_}: domain, the highest rank used here, for example \code{Bacteria},
+\item \code{d__}: domain, the highest rank used here, for example \code{Bacteria},
 \code{Archaea}, or \code{Eukaryota}.
-\item \code{p_}: phylum, for example \code{Pseudomonadota}.
-\item \code{c_}: class, for example \code{Gammaproteobacteria}.
-\item \code{o_}: order, for example \code{Burkholderiales}.
-\item \code{f_}: family, for example \code{Hydrogenophilaceae}.
-\item \code{g_}: genus, for example \code{Thiobacillus}.
-\item \code{s_}: species or the most specific organism label supplied by the
+\item \code{p__}: phylum, for example \code{Pseudomonadota}.
+\item \code{c__}: class, for example \code{Gammaproteobacteria}.
+\item \code{o__}: order, for example \code{Burkholderiales}.
+\item \code{f__}: family, for example \code{Hydrogenophilaceae}.
+\item \code{g__}: genus, for example \code{Thiobacillus}.
+\item \code{s__}: species or the most specific organism label supplied by the
 reference database.
 }
 
 A single underscore is used to match the requested ONTools output format.
 This differs from conventions such as \code{d__Bacteria} or \code{k__Bacteria} used
-by some QIIME 2 and microbiome tools. In particular, \code{d_} means domain;
-\code{g_} is reserved for genus.
+by some QIIME 2 and microbiome tools. In particular, \code{d__} means domain;
+\code{g__} is reserved for genus.
 
 This function standardizes labels but does not assess whether a BLAST hit is
 taxonomically reliable. Identity, query coverage, E-value, bit score, and

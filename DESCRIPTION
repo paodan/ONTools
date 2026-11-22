@@ -35,6 +35,7 @@ Suggests:
     openxlsx,
     pagedown,
     phangorn,
+    qiime2R,
     ShortRead,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3

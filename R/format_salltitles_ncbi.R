@@ -21,9 +21,9 @@
 #'   labels such as `"environmental samples"`, `"metagenome"`, and
 #'   `"Incertae Sedis"`, are replaced by `unknown` without regard to case.
 #' @param include_kingdom Logical. If `TRUE` (the default), include the NCBI
-#'   kingdom rank as `k_` between domain and phylum. Bacterial and archaeal
+#'   kingdom rank as `k__` between domain and phylum. Bacterial and archaeal
 #'   lineages commonly have no kingdom node, so this field is often
-#'   `k_Unknown`. If `FALSE`, return the seven ranks domain, phylum, class,
+#'   `k__Unknown`. If `FALSE`, return the seven ranks domain, phylum, class,
 #'   order, family, genus, and species.
 #' @param threads A positive integer giving the maximum number of worker
 #'   processes used to reconstruct unique TaxID lineages. The default is `2`.
@@ -34,7 +34,7 @@
 #'
 #' @return A character vector with the same length and names as `staxids`.
 #'   With `include_kingdom = TRUE`, resolved values have the form
-#'   `d_Domain|k_Kingdom|p_Phylum|c_Class|o_Order|f_Family|g_Genus|s_Species`.
+#'   `d__Domain;k__Kingdom;p__Phylum;c__Class;o__Order;f__Family;g__Genus;s__Species`.
 #'   Missing or empty TaxIDs return `NA_character_`; valid TaxIDs with absent
 #'   ranks use `unknown` for those ranks.
 #'
@@ -47,16 +47,16 @@
 #'
 #' The output prefixes mean:
 #'
-#' * `d_`: domain. Both current NCBI `domain` nodes and legacy
+#' * `d__`: domain. Both current NCBI `domain` nodes and legacy
 #'   `superkingdom` nodes are mapped here.
-#' * `k_`: kingdom. This optional rank is most informative for eukaryotes and
+#' * `k__`: kingdom. This optional rank is most informative for eukaryotes and
 #'   is commonly absent from bacterial and archaeal lineages.
-#' * `p_`: phylum.
-#' * `c_`: class.
-#' * `o_`: order.
-#' * `f_`: family.
-#' * `g_`: genus.
-#' * `s_`: species.
+#' * `p__`: phylum.
+#' * `c__`: class.
+#' * `o__`: order.
+#' * `f__`: family.
+#' * `g__`: genus.
+#' * `s__`: species.
 #'
 #' The NCBI legacy taxonomy dump can be downloaded from
 #' <https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdmp.zip>. For reproducible
@@ -145,7 +145,7 @@ format_salltitles_ncbi <- function(staxids,
       values[normalize] <- unknown
     }
 
-    paste0(prefixes, "_", unname(values), collapse = "|")
+    paste0(prefixes, "__", unname(values), collapse = ";")
   }
 
   worker_count <- min(as.integer(threads), length(unique_taxids))
