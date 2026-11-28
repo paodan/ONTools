@@ -1115,13 +1115,25 @@ resolve_wf_amplicon_variant_reference <- function(result_dir,
     )]
   } else {
     candidates <- candidates[grepl(
-      "^reference_sanitized_seqID[.](fa|fasta|fna)([.]gz)?$",
+      "^reference_sanitized_seqIDs?[.](fa|fasta|fna)([.]gz)?$",
       basename(candidates),
       ignore.case = TRUE
     )]
   }
 
   if (length(candidates) > 0L) {
+    direct_sanitized <-
+      normalizePath(dirname(candidates), mustWork = TRUE) ==
+        normalizePath(result_dir, mustWork = TRUE) &
+      grepl(
+        "^reference_sanitized_seqIDs?[.](fa|fasta|fna)([.]gz)?$",
+        basename(candidates),
+        ignore.case = TRUE
+      )
+    preferred <- candidates[direct_sanitized]
+    if (length(preferred) == 1L) {
+      return(normalizePath(preferred[[1L]], mustWork = TRUE))
+    }
     if (length(candidates) > 1L) {
       warning(
         "Multiple workflow reference files matching VCF CHROM values were found under `result_dir`; using the first: ",
@@ -1160,9 +1172,10 @@ wf_amplicon_reference_candidates <- function(result_dir) {
   }
 
   base <- basename(candidates)
-  direct <- dirname(candidates) == normalizePath(result_dir, mustWork = TRUE)
+  direct <- normalizePath(dirname(candidates), mustWork = TRUE) ==
+    normalizePath(result_dir, mustWork = TRUE)
   sanitized <- grepl(
-    "^reference_sanitized_seqID[.](fa|fasta|fna)([.]gz)?$",
+    "^reference_sanitized_seqIDs?[.](fa|fasta|fna)([.]gz)?$",
     base,
     ignore.case = TRUE
   )

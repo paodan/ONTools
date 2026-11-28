@@ -36,11 +36,13 @@ sample information tables. \code{Folders} is always kept.}
 Excel sheet and \code{skip = NULL}, the function looks for a \verb{[data]} marker in
 the first column and uses the next row as the table header.}
 
-\item{min_read_delta}{Non-negative number subtracted from \code{Expected_Size_bp}
-to fill missing \code{Min_Read_Length} values. Defaults to \code{300}.}
+\item{min_read_delta}{Non-negative number subtracted from the smallest value
+in \code{Expected_Size_bp} to fill missing \code{Min_Read_Length} values. Defaults to
+\code{300}.}
 
-\item{max_read_delta}{Non-negative number added to \code{Expected_Size_bp} to fill
-missing \code{Max_Read_Length} values. Defaults to \code{200}.}
+\item{max_read_delta}{Non-negative number added to the largest value in
+\code{Expected_Size_bp} to fill missing \code{Max_Read_Length} values. Defaults to
+\code{200}.}
 
 \item{output_dir}{Optional directory where one CSV file per \code{Folders} group
 is written. When \code{NULL}, no files are written.}
@@ -62,6 +64,12 @@ A list with two elements:
 grouping column from selected metadata columns, fills missing read-length
 filter columns from the expected amplicon size, and optionally writes one CSV
 file per group.
+}
+\details{
+\code{Expected_Size_bp} may contain one size or multiple sizes separated
+by commas, Chinese commas, semicolons, Chinese semicolons, vertical bars,
+or slashes. For example, \code{"1500bp,532bp"} produces a lower limit from
+\verb{532bp} and an upper limit from \verb{1500bp}.
 }
 \examples{
 sample_info <- data.frame(

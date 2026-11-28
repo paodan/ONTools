@@ -58,3 +58,25 @@ test_that("split_sample_info supports custom absolute read length deltas", {
   expect_equal(res$data[["P1_1000bp"]]$Min_Read_Length, 900)
   expect_equal(res$data[["P1_1000bp"]]$Max_Read_Length, 1050)
 })
+
+test_that("split_sample_info supports multiple expected sizes in one cell", {
+  sample_info <- data.frame(
+    Sample_ID = c("S1", "S2"),
+    Project_ID = c("P1", "P1"),
+    Barcode_ID = c("NB01", "NB02"),
+    Expected_Size_bp = c("1500bp,532bp", "1.2kb；600bp"),
+    stringsAsFactors = FALSE
+  )
+
+  res <- split_sample_info(
+    sample_info,
+    min_read_delta = 200,
+    max_read_delta = 500,
+    na_on_size_error = FALSE
+  )
+
+  expect_equal(res$data[["P1_1500bp_532bp"]]$Min_Read_Length, 332)
+  expect_equal(res$data[["P1_1500bp_532bp"]]$Max_Read_Length, 2000)
+  expect_equal(res$data[["P1_1.2kb_600bp"]]$Min_Read_Length, 400)
+  expect_equal(res$data[["P1_1.2kb_600bp"]]$Max_Read_Length, 1700)
+})

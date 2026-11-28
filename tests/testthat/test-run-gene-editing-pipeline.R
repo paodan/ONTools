@@ -58,6 +58,7 @@ test_that("run_gene_editing_pipeline filters other analysis types", {
     sample_info_sheet = NULL,
     analysis_types = "Gene_Editing",
     project_ids = "PM001NS",
+    min_read_qual = 15,
     run_source_qc = FALSE,
     run_filtered_qc = FALSE,
     dry_run = TRUE,
@@ -73,6 +74,11 @@ test_that("run_gene_editing_pipeline filters other analysis types", {
   expect_equal(
     result$variant$groups$PM001NS$manifest$sample_key,
     "NS202611240133"
+  )
+  expect_match(
+    result$variant$groups$PM001NS$workflow$command_string,
+    "'--min_read_qual' '15'",
+    fixed = TRUE
   )
 })
 

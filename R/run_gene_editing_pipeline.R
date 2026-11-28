@@ -37,6 +37,8 @@
 #' @param sample_key_pattern Regular expression used to validate sample keys.
 #' @param min_read_delta,max_read_delta Values used to derive missing read
 #'   limits from `Expected_Size_bp`.
+#' @param min_read_qual Minimum read quality passed to
+#'   [make_variant_delivery_from_fastq()] and then to [run_wf_amplicon()].
 #' @param run_source_qc,run_amplicon,make_variant_table,run_filtered_qc Logical
 #'   switches passed to [make_variant_delivery_from_fastq()].
 #' @param run_gene_editing Logical. Run [make_gene_editing_delivery()] after the
@@ -110,10 +112,11 @@ run_gene_editing_pipeline <- function(
     sample_key_pattern = "^(NS[0-9]+|barcode[0-9]+)$",
     min_read_delta = 200,
     max_read_delta = 500,
+    min_read_qual = 10,
     run_source_qc = TRUE,
     run_amplicon = TRUE,
     make_variant_table = TRUE,
-    run_filtered_qc = TRUE,
+    run_filtered_qc = FALSE,
     run_gene_editing = TRUE,
     run_subset_bam_step = TRUE,
     run_variant_calling = TRUE,
@@ -256,6 +259,7 @@ run_gene_editing_pipeline <- function(
     delivery_path = delivery_path,
     sample_key_col = barcode_column,
     sample_key_pattern = sample_key_pattern,
+    min_read_qual = min_read_qual,
     run_source_qc = run_source_qc,
     run_amplicon = run_amplicon,
     make_variant_table = make_variant_table,

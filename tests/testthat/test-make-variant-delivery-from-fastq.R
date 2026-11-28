@@ -218,3 +218,34 @@ test_that("make_variant_delivery_from_fastq validates exact group and key matche
     "exactly the same group names"
   )
 })
+
+test_that("root plural sanitized reference is preferred without ambiguity warning", {
+  result_dir <- tempfile("wf-reference-")
+  sample_dir <- file.path(result_dir, "NS202611240133")
+  dir.create(file.path(sample_dir, "variants"), recursive = TRUE)
+  original <- tempfile(fileext = ".fa")
+  writeLines(c(">amp1", "ACGT"), original)
+  sanitized <- file.path(result_dir, "reference_sanitized_seqIDs.fasta")
+  writeLines(c(">amp1", "ACGT"), sanitized)
+  nested_reference <- file.path(sample_dir, "reference.fasta")
+  writeLines(c(">amp1", "ACGT"), nested_reference)
+  vcf <- gzfile(
+    file.path(sample_dir, "variants", "medaka.annotated.vcf.gz"),
+    open = "wt"
+  )
+  writeLines(c(
+    "##fileformat=VCFv4.2",
+    "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE",
+    "amp1\t2\t.\tC\tT\t60\tPASS\tDP=10\tGT\t1"
+  ), vcf)
+  close(vcf)
+
+  selected <- expect_silent(resolve_wf_amplicon_variant_reference(
+    result_dir = result_dir,
+    reference = original,
+    variant_vcf_name = "medaka.annotated.vcf.gz",
+    dry_run = FALSE
+  ))
+
+  expect_equal(selected, normalizePath(sanitized))
+})

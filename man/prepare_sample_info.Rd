@@ -84,7 +84,9 @@ to be passed to later workflow-dispatch functions.
 Existing non-missing \code{Min_Read_Length} and \code{Max_Read_Length} values are
 preserved. Only missing limits are derived from \code{Expected_Size_bp}. Size
 values may contain units understood by \code{\link[=parse_size]{parse_size()}}, such as \verb{1000bp},
-\verb{1.5kb}, or \verb{2kbp}.
+\verb{1.5kb}, or \verb{2kbp}. A cell may contain multiple expected sizes, for example
+\verb{1500bp,532bp}; the smallest size is used for the lower read-length limit and
+the largest size for the upper limit.
 
 Because \code{Folders} values are used as directory and file-name components,
 grouping values are sanitized by \code{\link[=split_sample_info]{split_sample_info()}}. If two distinct
