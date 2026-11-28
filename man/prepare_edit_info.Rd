@@ -10,7 +10,8 @@ prepare_edit_info(
   sample_info,
   result_path,
   delivery_path,
-  barcode_column = c("barcode", "Test_number"),
+  barcode_column = c("Test_number", "barcode"),
+  sample_key_pattern = "^(NS[0-9]+|barcode[0-9]+)$",
   sample_sheet = "1_送样表",
   ref_sheet = "2_参考序列",
   sample_skip = 1L,
@@ -40,8 +41,11 @@ are written below \verb{result_path/reference/<Project_ID>}.}
 \item{barcode_column}{Source column used to obtain barcode information.
 Choose \code{"barcode"} or \code{"Test_number"}. Missing values in the gene-editing
 sample sheet are filled from \code{sample_info} by matching \code{Sample_ID}.
-Regardless of the source column, values are standardized to \code{barcodeNNN}
-using their trailing digits, preserving leading zeroes.}
+Values are preserved exactly. This supports \code{NS} Test numbers as the
+primary identifier while retaining legacy \code{barcodeNNN} values.}
+
+\item{sample_key_pattern}{Regular expression used to validate values obtained
+from \code{barcode_column}.}
 
 \item{sample_sheet}{Worksheet containing the gene-editing sample table.}
 

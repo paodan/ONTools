@@ -52,10 +52,10 @@ test_that("prepare_edit_info keeps references and sample tables project-specific
   names(files) <- c("P1", "P2")
   master <- list(data = list(
     P1_Gene_Editing_500 = data.frame(
-      Project_ID = "P1", Sample_ID = "S1", Test_number = "YS-NB-091"
+      Project_ID = "P1", Sample_ID = "S1", Test_number = "NS202611240133"
     ),
     P2_Gene_Editing_500 = data.frame(
-      Project_ID = "P2", Sample_ID = "S2", Test_number = "NB092"
+      Project_ID = "P2", Sample_ID = "S2", Test_number = "NS202611240134"
     )
   ))
 
@@ -75,10 +75,10 @@ test_that("prepare_edit_info keeps references and sample tables project-specific
                "P1_ref")
   expect_equal(names(Biostrings::readDNAStringSet(result$ref_file[["P2"]])),
                "P2_ref")
-  expect_equal(result$sampleInfo_edit$P1$barcode, "barcode091")
-  expect_equal(result$sampleInfo_edit$P2$barcode, "barcode092")
+  expect_equal(result$sampleInfo_edit$P1$barcode, "NS202611240133")
+  expect_equal(result$sampleInfo_edit$P2$barcode, "NS202611240134")
   expect_match(result$sampleInfo_edit$P1$bam_file_origin,
-               "P1/barcode091/alignments")
+               "P1/NS202611240133/alignments")
   expect_match(result$sampleInfo_edit$P2$reference_file,
                "P2/reference_sanitized_seqIDs[.]fasta$")
 })
@@ -113,7 +113,8 @@ test_that("prepare_edit_info rejects cross-project reference names", {
 
   expect_error(
     prepare_edit_info(
-      c(P1 = workbook), master, tempfile("results-"), tempfile("delivery-")
+      c(P1 = workbook), master, tempfile("results-"), tempfile("delivery-"),
+      barcode_column = "barcode"
     ),
     "not found in its own reference worksheet"
   )
@@ -140,6 +141,6 @@ test_that("prepare_edit_info reports missing sheets and barcode mappings", {
     prepare_edit_info(
       c(P1 = valid), master, tempfile("results-"), tempfile("delivery-")
     ),
-    "Neither.*barcode"
+    "Neither.*Test_number"
   )
 })

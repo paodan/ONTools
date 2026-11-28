@@ -519,6 +519,7 @@ make_variant_delivery <- function(path_proj,
         result_dir = workflow[[folder]]$paths$out_dir,
         reference = variant_reference,
         original_reference = reference,
+        sample_key_pattern = "^barcode[0-9]+$",
         variant_vcf_name = variant_vcf_name,
         variant_tsv_name = variant_tsv_name,
         variant_all_name = variant_all_name,
@@ -897,6 +898,7 @@ run_variant_source_qc <- function(path_seq_summary,
 make_wf_amplicon_variant_tables <- function(result_dir,
                                             reference,
                                             original_reference = reference,
+                                            sample_key_pattern = "^barcode[0-9]+$",
                                             variant_vcf_name,
                                             variant_tsv_name,
                                             variant_all_name,
@@ -909,7 +911,10 @@ make_wf_amplicon_variant_tables <- function(result_dir,
   } else {
     character()
   }
-  barcode_dirs <- barcode_dirs[grepl("^barcode[0-9]+$", basename(barcode_dirs))]
+  check_scalar_character(sample_key_pattern, "sample_key_pattern")
+  barcode_dirs <- barcode_dirs[
+    grepl(sample_key_pattern, basename(barcode_dirs), perl = TRUE)
+  ]
   barcode_dirs <- sort(barcode_dirs)
   reference_map <- make_variant_reference_name_map(
     original_reference = original_reference,

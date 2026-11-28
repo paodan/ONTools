@@ -20,8 +20,10 @@
 #' @param barcode_column Source column used to obtain barcode information.
 #'   Choose `"barcode"` or `"Test_number"`. Missing values in the gene-editing
 #'   sample sheet are filled from `sample_info` by matching `Sample_ID`.
-#'   Regardless of the source column, values are standardized to `barcodeNNN`
-#'   using their trailing digits, preserving leading zeroes.
+#'   Values are preserved exactly. This supports `NS` Test numbers as the
+#'   primary identifier while retaining legacy `barcodeNNN` values.
+#' @param sample_key_pattern Regular expression used to validate values obtained
+#'   from `barcode_column`.
 #' @param sample_sheet Worksheet containing the gene-editing sample table.
 #' @param ref_sheet Worksheet containing project reference names and sequences.
 #' @param sample_skip Number of rows skipped before reading the header of
@@ -85,7 +87,8 @@ prepare_edit_info <- function(
     sample_info,
     result_path,
     delivery_path,
-    barcode_column = c("barcode", "Test_number"),
+    barcode_column = c("Test_number", "barcode"),
+    sample_key_pattern = "^(NS[0-9]+|barcode[0-9]+)$",
     sample_sheet = "1_送样表",
     ref_sheet = "2_参考序列",
     sample_skip = 1L,
@@ -96,6 +99,7 @@ prepare_edit_info <- function(
   barcode_column <- match.arg(barcode_column)
   check_scalar_character(result_path, "result_path")
   check_scalar_character(delivery_path, "delivery_path")
+  check_scalar_character(sample_key_pattern, "sample_key_pattern")
   check_scalar_character(sample_sheet, "sample_sheet")
   check_scalar_character(ref_sheet, "ref_sheet")
   check_scalar_character(ref_sanitized_file, "ref_sanitized_file")
@@ -194,6 +198,7 @@ prepare_edit_info <- function(
       sample_table = sample_table,
       project_master = project_master,
       source_column = barcode_column,
+      sample_key_pattern = sample_key_pattern,
       project_id = project_id
     )
 
@@ -223,7 +228,7 @@ prepare_edit_info <- function(
       delivery_folder = "gene_editing_delivery",
       work_path = file.path(result_path_root, "work"),
       sample_id_column = "Sample_ID",
-      barcode_column = "barcode",
+      barcode_column = "sample_key",
       ref_name_column = "Reference_name",
       ref_region_start_column = "Reference_Region_Start",
       ref_region_end_column = "Reference_Region_End",
@@ -300,7 +305,8 @@ combine_prepare_edit_sample_info <- function(sample_info) {
 }
 
 fill_prepare_edit_barcodes <- function(sample_table, project_master,
-                                       source_column, project_id) {
+                                       source_column, sample_key_pattern,
+                                       project_id) {
   if (!source_column %in% names(sample_table)) {
     sample_table[[source_column]] <- NA_character_
   }
@@ -338,20 +344,12 @@ fill_prepare_edit_barcodes <- function(sample_table, project_master,
          call. = FALSE)
   }
   sample_table[[source_column]] <- source_values
-  sample_table$barcode <- normalize_prepare_edit_barcode(
-    source_values, source_column, project_id
-  )
-  sample_table
-}
-
-normalize_prepare_edit_barcode <- function(x, source_column, project_id) {
-  x <- trimws(as.character(x))
-  match <- regexpr("[0-9]+$", x, perl = TRUE)
-  invalid <- is.na(x) | !nzchar(x) | match < 0L
+  invalid <- !grepl(sample_key_pattern, source_values, perl = TRUE)
   if (any(invalid)) {
     stop("Unrecognized `", source_column, "` value for project `", project_id,
-         "`: ", paste(unique(x[invalid]), collapse = ", "),
-         ". A value must end in barcode digits.", call. = FALSE)
+         "`: ", paste(unique(source_values[invalid]), collapse = ", "),
+         ". Expected pattern: ", sample_key_pattern, call. = FALSE)
   }
-  paste0("barcode", regmatches(x, match))
+  sample_table$sample_key <- source_values
+  sample_table
 }
