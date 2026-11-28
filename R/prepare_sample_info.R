@@ -95,7 +95,7 @@ prepare_sample_info <- function(
     file,
     by = c("Project_ID", "Analysis_Type", "Expected_Size_bp"),
     keep = c(
-      "Sample_ID", "Project_ID", "Barcode_ID", "barcode",
+      "Sample_ID", "Test_number", "Project_ID", "Barcode_ID", "barcode",
       "Sample_Type", "Expected_Size_bp",
       "Min_Read_Length", "Max_Read_Length",
       "Gel_lane", "Gel_Quality", "Clear_Band",
