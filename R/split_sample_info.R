@@ -117,6 +117,13 @@ split_sample_info <- function(sampleInfo,
       round(readLen[missing_max] + max_read_delta)
   }
 
+  if(!"barcode" %in% colnames(sampleInfo_2)){
+    if("Barcode_ID" %in% colnames(sampleInfo_2)){
+      sampleInfo_2$barcode = paste0("barcode", sub("^.*?([0-9]+)$", "\\1",
+                                                   sampleInfo_2[["Barcode_ID"]], perl = TRUE))
+    }
+  }
+
   keep <- unique(c(keep, "Folders"))
   keep <- intersect(keep, names(sampleInfo_2))
   sampleInfo_2 <- sampleInfo_2[, keep, drop = FALSE]
