@@ -9,6 +9,7 @@ run_gene_editing_pipeline(
   sample_info_file,
   edit_info_dir,
   analysis_types = c("Gene_Editing", "Variation"),
+  project_ids = NULL,
   fastq_dir = file.path(run_path, "fastq_final"),
   result_path = file.path(run_path, "results", "wf_amplicon_variant"),
   delivery_path = file.path(run_path, "delivery"),
@@ -62,6 +63,11 @@ retained \code{Project_ID}, exactly one workbook selected by
 \item{analysis_types}{Character vector of \code{Analysis_Type} values that should
 enter the gene-editing pipeline. Matching is exact after trimming spaces.
 Other analysis types in the master table are ignored.}
+
+\item{project_ids}{Optional character vector of \code{Project_ID} values to run.
+When \code{NULL}, every project retained by \code{analysis_types} is run. When
+supplied, matching is exact after trimming spaces, and every requested
+project must occur among the rows retained by \code{analysis_types}.}
 
 \item{fastq_dir}{Demultiplexed FASTQ directory. Defaults to
 \code{run_path/fastq_final}.}

@@ -18,6 +18,10 @@
 #' @param analysis_types Character vector of `Analysis_Type` values that should
 #'   enter the gene-editing pipeline. Matching is exact after trimming spaces.
 #'   Other analysis types in the master table are ignored.
+#' @param project_ids Optional character vector of `Project_ID` values to run.
+#'   When `NULL`, every project retained by `analysis_types` is run. When
+#'   supplied, matching is exact after trimming spaces, and every requested
+#'   project must occur among the rows retained by `analysis_types`.
 #' @param fastq_dir Demultiplexed FASTQ directory. Defaults to
 #'   `run_path/fastq_final`.
 #' @param result_path Root of reference-based amplicon results. Defaults to
@@ -94,6 +98,7 @@ run_gene_editing_pipeline <- function(
     sample_info_file,
     edit_info_dir,
     analysis_types = c("Gene_Editing", "Variation"),
+    project_ids = NULL,
     fastq_dir = file.path(run_path, "fastq_final"),
     result_path = file.path(run_path, "results", "wf_amplicon_variant"),
     delivery_path = file.path(run_path, "delivery"),
@@ -149,6 +154,14 @@ run_gene_editing_pipeline <- function(
          call. = FALSE)
   }
   analysis_types <- unique(trimws(analysis_types))
+  if (!is.null(project_ids)) {
+    if (!is.character(project_ids) || length(project_ids) < 1L ||
+        anyNA(project_ids) || any(!nzchar(trimws(project_ids)))) {
+      stop("`project_ids` must be `NULL` or contain non-empty project IDs.",
+           call. = FALSE)
+    }
+    project_ids <- unique(trimws(project_ids))
+  }
   logical_values <- list(
     run_source_qc = run_source_qc, run_amplicon = run_amplicon,
     make_variant_table = make_variant_table,
@@ -183,6 +196,19 @@ run_gene_editing_pipeline <- function(
   if (!any(selected)) {
     stop("No sample rows matched `analysis_types`: ",
          paste(analysis_types, collapse = ", "), call. = FALSE)
+  }
+  if (!is.null(project_ids)) {
+    available_projects <- unique(master$Project_ID[selected])
+    missing_projects <- setdiff(project_ids, available_projects)
+    if (length(missing_projects) > 0L) {
+      stop(
+        "Requested project(s) were not found among the selected analysis types: ",
+        paste(missing_projects, collapse = ", "),
+        ". Available project(s): ", paste(available_projects, collapse = ", "),
+        call. = FALSE
+      )
+    }
+    selected <- selected & master$Project_ID %in% project_ids
   }
   filtered <- master[selected, , drop = FALSE]
   if (anyNA(filtered$Project_ID) || any(!nzchar(filtered$Project_ID))) {

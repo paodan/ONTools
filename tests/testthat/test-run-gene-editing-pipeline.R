@@ -41,11 +41,11 @@ test_that("run_gene_editing_pipeline filters other analysis types", {
   )
   sample_file <- tempfile(fileext = ".csv")
   utils::write.csv(data.frame(
-    Sample_ID = c("E1", "C1"),
-    Test_number = c("NS202611240133", "NS202611240999"),
-    Project_ID = c("PM001NS", "PM002NS"),
-    Analysis_Type = c("Gene_Editing", "Amplicon_Consensus"),
-    Expected_Size_bp = c("500bp", "700bp"),
+    Sample_ID = c("E1", "C1", "E2"),
+    Test_number = c("NS202611240133", "NS202611240999", "NS202611240134"),
+    Project_ID = c("PM001NS", "PM002NS", "PM003NS"),
+    Analysis_Type = c("Gene_Editing", "Amplicon_Consensus", "Gene_Editing"),
+    Expected_Size_bp = c("500bp", "700bp", "600bp"),
     stringsAsFactors = FALSE
   ), sample_file, row.names = FALSE)
   editing_file <- file.path(edit_dir, "SM-test-PM001NS-editing.xlsx")
@@ -57,6 +57,7 @@ test_that("run_gene_editing_pipeline filters other analysis types", {
     edit_info_dir = edit_dir,
     sample_info_sheet = NULL,
     analysis_types = "Gene_Editing",
+    project_ids = "PM001NS",
     run_source_qc = FALSE,
     run_filtered_qc = FALSE,
     dry_run = TRUE,
@@ -68,9 +69,39 @@ test_that("run_gene_editing_pipeline filters other analysis types", {
   expect_equal(result$status$gene_editing_status, "dry_run")
   expect_equal(names(result$edit_info_files), "PM001NS")
   expect_false("PM002NS" %in% names(result$sample_info$data))
+  expect_false("PM003NS" %in% names(result$sample_info$data))
   expect_equal(
     result$variant$groups$PM001NS$manifest$sample_key,
     "NS202611240133"
+  )
+})
+
+test_that("run_gene_editing_pipeline rejects unavailable requested projects", {
+  run_path <- tempfile("gene-editing-run-")
+  edit_dir <- tempfile("gene-editing-tables-")
+  dir.create(run_path)
+  dir.create(edit_dir)
+  fastq_dir <- file.path(run_path, "fastq_final")
+  write_gene_editing_pipeline_fastq(
+    file.path(fastq_dir, "NS202611240133", "reads.fastq")
+  )
+  sample_file <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(
+    Sample_ID = "E1", Test_number = "NS202611240133",
+    Project_ID = "PM001NS", Analysis_Type = "Gene_Editing",
+    Expected_Size_bp = "500bp", stringsAsFactors = FALSE
+  ), sample_file, row.names = FALSE)
+
+  expect_error(
+    run_gene_editing_pipeline(
+      run_path, sample_file, edit_dir,
+      sample_info_sheet = NULL,
+      analysis_types = "Gene_Editing",
+      project_ids = "PM999NS",
+      dry_run = TRUE,
+      echo = FALSE
+    ),
+    "Requested project.*PM999NS"
   )
 })
 
