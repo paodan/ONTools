@@ -136,16 +136,6 @@ prepare_sample_info <- function(
     stop("No sample-information groups were generated from `file`.",
          call. = FALSE)
   }
-  prepared$data = lapply(prepared$data, function(x){
-    if("barcode" %in% colnames(x)){
-      return(x)
-    } else {
-      if("Barcode_ID" %in% colnames(x)){
-        x$barcode = paste0("barcode", sub("^.*?([0-9]+)$", "\\1", x$Barcode_ID, perl = TRUE))
-      }
-      return(x)
-    }
-  })
 
   combined <- do.call(rbind, unname(prepared$data))
   if (!is.data.frame(combined) || !"Folders" %in% names(combined)) {
