@@ -1,0 +1,102 @@
+write_gene_editing_pipeline_fastq <- function(path) {
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  writeLines(c("@read1", "ACGT", "+", "IIII"), path)
+}
+
+write_gene_editing_pipeline_workbook <- function(path, sample_id, ref_name) {
+  wb <- openxlsx::createWorkbook()
+  openxlsx::addWorksheet(wb, "1_送样表")
+  openxlsx::writeData(wb, "1_送样表", "title", startRow = 1, colNames = FALSE)
+  samples <- data.frame(
+    index = 1,
+    Sample_ID = sample_id,
+    sample_type = "PCR",
+    Reference_name = ref_name,
+    Expected_Size_bp = 500,
+    primer_F = "AAAA",
+    primer_R = "TTTT",
+    Reference_Region_Start = 2,
+    Reference_Region_End = 3,
+    depth = 100,
+    note = "",
+    stringsAsFactors = FALSE
+  )
+  openxlsx::writeData(wb, "1_送样表", samples, startRow = 2)
+  openxlsx::addWorksheet(wb, "2_参考序列")
+  refs <- data.frame(index = 1, Reference_name = ref_name,
+                     Sequence = "ACGT", stringsAsFactors = FALSE)
+  openxlsx::writeData(wb, "2_参考序列", refs)
+  openxlsx::saveWorkbook(wb, path, overwrite = TRUE)
+}
+
+test_that("run_gene_editing_pipeline filters other analysis types", {
+  skip_if_not_installed("openxlsx")
+  run_path <- tempfile("gene-editing-run-")
+  edit_dir <- tempfile("gene-editing-tables-")
+  dir.create(run_path)
+  dir.create(edit_dir)
+  fastq_dir <- file.path(run_path, "fastq_final")
+  write_gene_editing_pipeline_fastq(
+    file.path(fastq_dir, "NS202611240133", "reads.fastq")
+  )
+  sample_file <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(
+    Sample_ID = c("E1", "C1"),
+    Test_number = c("NS202611240133", "NS202611240999"),
+    Project_ID = c("PM001NS", "PM002NS"),
+    Analysis_Type = c("Gene_Editing", "Amplicon_Consensus"),
+    Expected_Size_bp = c("500bp", "700bp"),
+    stringsAsFactors = FALSE
+  ), sample_file, row.names = FALSE)
+  editing_file <- file.path(edit_dir, "SM-test-PM001NS-editing.xlsx")
+  write_gene_editing_pipeline_workbook(editing_file, "E1", "ref-A")
+
+  result <- run_gene_editing_pipeline(
+    run_path = run_path,
+    sample_info_file = sample_file,
+    edit_info_dir = edit_dir,
+    sample_info_sheet = NULL,
+    analysis_types = "Gene_Editing",
+    run_source_qc = FALSE,
+    run_filtered_qc = FALSE,
+    dry_run = TRUE,
+    echo = FALSE
+  )
+
+  expect_equal(result$status$project, "PM001NS")
+  expect_equal(result$status$variant_status, "dry_run")
+  expect_equal(result$status$gene_editing_status, "dry_run")
+  expect_equal(names(result$edit_info_files), "PM001NS")
+  expect_false("PM002NS" %in% names(result$sample_info$data))
+  expect_equal(
+    result$variant$groups$PM001NS$manifest$sample_key,
+    "NS202611240133"
+  )
+})
+
+test_that("run_gene_editing_pipeline requires one editing workbook per retained project", {
+  run_path <- tempfile("gene-editing-run-")
+  edit_dir <- tempfile("gene-editing-tables-")
+  dir.create(run_path)
+  dir.create(edit_dir)
+  fastq_dir <- file.path(run_path, "fastq_final")
+  write_gene_editing_pipeline_fastq(
+    file.path(fastq_dir, "NS202611240133", "reads.fastq")
+  )
+  sample_file <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(
+    Sample_ID = "E1", Test_number = "NS202611240133",
+    Project_ID = "PM001NS", Analysis_Type = "Gene_Editing",
+    Expected_Size_bp = "500bp", stringsAsFactors = FALSE
+  ), sample_file, row.names = FALSE)
+
+  expect_error(
+    run_gene_editing_pipeline(
+      run_path, sample_file, edit_dir,
+      sample_info_sheet = NULL,
+      dry_run = TRUE,
+      echo = FALSE
+    ),
+    "No gene-editing workbook"
+  )
+})
