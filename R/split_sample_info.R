@@ -17,15 +17,22 @@
 #' @param skip Number of rows to skip before reading the table. When reading an
 #'   Excel sheet and `skip = NULL`, the function looks for a `[data]` marker in
 #'   the first column and uses the next row as the table header.
-#' @param min_read_delta Non-negative number subtracted from `Expected_Size_bp`
-#'   to fill missing `Min_Read_Length` values. Defaults to `300`.
-#' @param max_read_delta Non-negative number added to `Expected_Size_bp` to fill
-#'   missing `Max_Read_Length` values. Defaults to `200`.
+#' @param min_read_delta Non-negative number subtracted from the smallest value
+#'   in `Expected_Size_bp` to fill missing `Min_Read_Length` values. Defaults to
+#'   `300`.
+#' @param max_read_delta Non-negative number added to the largest value in
+#'   `Expected_Size_bp` to fill missing `Max_Read_Length` values. Defaults to
+#'   `200`.
 #' @param output_dir Optional directory where one CSV file per `Folders` group
 #'   is written. When `NULL`, no files are written.
 #' @param na_on_size_error Logical. Passed to [parse_size()]. If `TRUE`, an
 #'   unparseable `Expected_Size_bp` value leaves the derived read-length limits
 #'   as `NA` instead of throwing an error.
+#'
+#' @details `Expected_Size_bp` may contain one size or multiple sizes separated
+#'   by commas, Chinese commas, semicolons, Chinese semicolons, vertical bars,
+#'   or slashes. For example, `"1500bp,532bp"` produces a lower limit from
+#'   `532bp` and an upper limit from `1500bp`.
 #'
 #' @return A list with two elements:
 #'   \describe{
@@ -98,7 +105,7 @@ split_sample_info <- function(sampleInfo,
   )
 
   if ("Expected_Size_bp" %in% names(sampleInfo_2)) {
-    readLen <- parse_size(
+    readLen <- parse_expected_size_ranges(
       as.character(sampleInfo_2[["Expected_Size_bp"]]),
       na_on_error = na_on_size_error
     )
@@ -109,12 +116,14 @@ split_sample_info <- function(sampleInfo,
       sampleInfo_2[["Max_Read_Length"]] <- NA_real_
     }
 
-    missing_min <- is.na(sampleInfo_2[["Min_Read_Length"]]) & !is.na(readLen)
-    missing_max <- is.na(sampleInfo_2[["Max_Read_Length"]]) & !is.na(readLen)
+    missing_min <- is.na(sampleInfo_2[["Min_Read_Length"]]) &
+      !is.na(readLen$minimum)
+    missing_max <- is.na(sampleInfo_2[["Max_Read_Length"]]) &
+      !is.na(readLen$maximum)
     sampleInfo_2[["Min_Read_Length"]][missing_min] <-
-      pmax(1, round(readLen[missing_min] - min_read_delta))
+      pmax(1, round(readLen$minimum[missing_min] - min_read_delta))
     sampleInfo_2[["Max_Read_Length"]][missing_max] <-
-      round(readLen[missing_max] + max_read_delta)
+      round(readLen$maximum[missing_max] + max_read_delta)
   }
 
   if(!"barcode" %in% colnames(sampleInfo_2)){
@@ -145,6 +154,34 @@ split_sample_info <- function(sampleInfo,
   }
 
   list(data = data, files = files)
+}
+
+parse_expected_size_ranges <- function(x, na_on_error) {
+  ranges <- lapply(x, function(value) {
+    if (is.na(value) || !nzchar(trimws(value))) {
+      if (!isTRUE(na_on_error)) {
+        stop("Invalid size string: ", value, call. = FALSE)
+      }
+      return(c(minimum = NA_real_, maximum = NA_real_))
+    }
+    pieces <- trimws(strsplit(value, "[,，;；|/]", perl = TRUE)[[1L]])
+    if (length(pieces) < 1L || any(!nzchar(pieces))) {
+      if (!isTRUE(na_on_error)) {
+        stop("Invalid size string: ", value, call. = FALSE)
+      }
+      return(c(minimum = NA_real_, maximum = NA_real_))
+    }
+    parsed <- parse_size(pieces, na_on_error = na_on_error)
+    if (anyNA(parsed)) {
+      return(c(minimum = NA_real_, maximum = NA_real_))
+    }
+    c(minimum = min(parsed), maximum = max(parsed))
+  })
+  range_matrix <- do.call(rbind, ranges)
+  list(
+    minimum = unname(range_matrix[, "minimum"]),
+    maximum = unname(range_matrix[, "maximum"])
+  )
 }
 
 read_split_sample_info <- function(sampleInfo, sheet, skip) {
