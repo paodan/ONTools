@@ -37,7 +37,7 @@
 #' @param sample_key_pattern Regular expression used to validate sample keys.
 #' @param min_read_delta,max_read_delta Values used to derive missing read
 #'   limits from `Expected_Size_bp`.
-#' @param min_read_qual Minimum read quality passed to
+#' @param min_read_qual Minimum read quality (default 15) passed to
 #'   [make_variant_delivery_from_fastq()] and then to [run_wf_amplicon()].
 #' @param run_source_qc,run_amplicon,make_variant_table,run_filtered_qc Logical
 #'   switches passed to [make_variant_delivery_from_fastq()].
@@ -112,7 +112,7 @@ run_gene_editing_pipeline <- function(
     sample_key_pattern = "^(NS[0-9]+|barcode[0-9]+)$",
     min_read_delta = 200,
     max_read_delta = 500,
-    min_read_qual = 10,
+    min_read_qual = 15,
     run_source_qc = TRUE,
     run_amplicon = TRUE,
     make_variant_table = TRUE,

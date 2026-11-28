@@ -21,7 +21,7 @@ run_gene_editing_pipeline(
   sample_key_pattern = "^(NS[0-9]+|barcode[0-9]+)$",
   min_read_delta = 200,
   max_read_delta = 500,
-  min_read_qual = 10,
+  min_read_qual = 15,
   run_source_qc = TRUE,
   run_amplicon = TRUE,
   make_variant_table = TRUE,
@@ -94,7 +94,7 @@ gene-editing workbooks within \code{edit_info_dir}.}
 \item{min_read_delta, max_read_delta}{Values used to derive missing read
 limits from \code{Expected_Size_bp}.}
 
-\item{min_read_qual}{Minimum read quality passed to
+\item{min_read_qual}{Minimum read quality (default 15) passed to
 \code{\link[=make_variant_delivery_from_fastq]{make_variant_delivery_from_fastq()}} and then to \code{\link[=run_wf_amplicon]{run_wf_amplicon()}}.}
 
 \item{run_source_qc, run_amplicon, make_variant_table, run_filtered_qc}{Logical
