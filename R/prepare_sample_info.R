@@ -56,7 +56,9 @@
 #' Existing non-missing `Min_Read_Length` and `Max_Read_Length` values are
 #' preserved. Only missing limits are derived from `Expected_Size_bp`. Size
 #' values may contain units understood by [parse_size()], such as `1000bp`,
-#' `1.5kb`, or `2kbp`.
+#' `1.5kb`, or `2kbp`. A cell may contain multiple expected sizes, for example
+#' `1500bp,532bp`; the smallest size is used for the lower read-length limit and
+#' the largest size for the upper limit.
 #'
 #' Because `Folders` values are used as directory and file-name components,
 #' grouping values are sanitized by [split_sample_info()]. If two distinct
