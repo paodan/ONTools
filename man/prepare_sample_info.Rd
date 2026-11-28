@@ -7,9 +7,9 @@
 prepare_sample_info(
   file,
   by = c("Project_ID", "Analysis_Type", "Expected_Size_bp"),
-  keep = c("Sample_ID", "Project_ID", "Barcode_ID", "barcode", "Sample_Type",
-    "Expected_Size_bp", "Min_Read_Length", "Max_Read_Length", "Gel_lane", "Gel_Quality",
-    "Clear_Band", "Analysis_Type", "Primer_F", "Primer_R"),
+  keep = c("Sample_ID", "Test_number", "Project_ID", "Barcode_ID", "barcode",
+    "Sample_Type", "Expected_Size_bp", "Min_Read_Length", "Max_Read_Length", "Gel_lane",
+    "Gel_Quality", "Clear_Band", "Analysis_Type", "Primer_F", "Primer_R"),
   sheet = "2_metadata",
   skip = NULL,
   min_read_delta = 200,
