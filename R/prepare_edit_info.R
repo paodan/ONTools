@@ -206,8 +206,16 @@ prepare_edit_info <- function(
       as.character(sample_table$Reference_name)
     )
     project_references <- Biostrings::readDNAStringSet(ref_file[[project_id]])
+    reference_names <- trimws(unlist(strsplit(
+      sample_table$Reference_name,
+      split = "\\|",
+      fixed = FALSE
+    ), use.names = FALSE))
+    reference_names <- unique(reference_names[
+      !is.na(reference_names) & nzchar(reference_names)
+    ])
     missing_references <- setdiff(
-      unique(sample_table$Reference_name),
+      reference_names,
       names(project_references)
     )
     if (length(missing_references) > 0L) {

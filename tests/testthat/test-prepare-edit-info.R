@@ -100,6 +100,29 @@ test_that("prepare_edit_info uses barcode values already present in a sheet", {
   expect_equal(result$sampleInfo_edit$P1$barcode, "barcode007")
 })
 
+test_that("prepare_edit_info validates pipe-separated reference names", {
+  skip_if_not_installed("openxlsx")
+  workbook <- tempfile(fileext = ".xlsx")
+  make_prepare_edit_workbook(
+    workbook,
+    make_prepare_edit_samples("S1", "refA|refB|refC"),
+    c(refA = "ACGT", refB = "TTTT", refC = "GGGG")
+  )
+  master <- data.frame(
+    Project_ID = "P1", Sample_ID = "S1", barcode = "barcode001"
+  )
+
+  result <- prepare_edit_info(
+    c(P1 = workbook), master, tempfile("results-"), tempfile("delivery-"),
+    barcode_column = "barcode"
+  )
+
+  expect_equal(
+    names(Biostrings::readDNAStringSet(result$ref_file[["P1"]])),
+    c("refA", "refB", "refC")
+  )
+})
+
 test_that("prepare_edit_info rejects cross-project reference names", {
   skip_if_not_installed("openxlsx")
   workbook <- tempfile(fileext = ".xlsx")
