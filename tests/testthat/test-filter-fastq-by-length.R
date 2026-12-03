@@ -50,6 +50,27 @@ test_that("filter_fastq dry-run supports conda_env", {
   expect_match(res$command_string, "'conda' 'run' '-n' 'ont-tools' 'seqkit' 'seq'", fixed = TRUE)
 })
 
+test_that("filter_fastq supports random and leading-read sampling", {
+  fastq <- tempfile(fileext = ".fastq.gz")
+  output_fastq <- tempfile(fileext = ".fastq.gz")
+  writeLines(c("@read1", "ACGT", "+", "!!!!"), fastq)
+
+  sampled <- filter_fastq(
+    fastq, output_fastq, sample_n = 3000, dry_run = TRUE, echo = FALSE
+  )
+  expect_equal(sampled$args[1:3], c("sample2", "-n", "3000"))
+
+  proportional <- filter_fastq(
+    fastq, output_fastq, sample_proportion = 0.1, dry_run = TRUE, echo = FALSE
+  )
+  expect_equal(proportional$args[1:3], c("sample2", "-p", "0.1"))
+
+  leading <- filter_fastq(
+    fastq, output_fastq, head_n = 3000, dry_run = TRUE, echo = FALSE
+  )
+  expect_equal(leading$args[1:3], c("head", "-n", "3000"))
+})
+
 test_that("filter_fastq runs seqkit", {
   fastq <- tempfile(fileext = ".fastq.gz")
   output_fastq <- tempfile(fileext = ".fastq")
@@ -161,5 +182,19 @@ test_that("filter_fastq validates arguments", {
   expect_error(
     filter_fastq(fastq, output_fastq, max_quality = -1, dry_run = TRUE, echo = FALSE),
     "max_quality"
+  )
+  expect_error(
+    filter_fastq(
+      fastq, output_fastq, sample_n = 3000, head_n = 3000,
+      dry_run = TRUE, echo = FALSE
+    ),
+    "mutually exclusive"
+  )
+  expect_error(
+    filter_fastq(
+      fastq, output_fastq, sample_proportion = 1.1,
+      dry_run = TRUE, echo = FALSE
+    ),
+    "sample_proportion"
   )
 })

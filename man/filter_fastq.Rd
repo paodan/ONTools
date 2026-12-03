@@ -3,7 +3,7 @@
 \name{filter_fastq}
 \alias{filter_fastq}
 \alias{filter_fastq_by_length}
-\title{Filter or transform FASTQ records with seqkit seq}
+\title{Filter, transform, or downsample FASTQ records with SeqKit}
 \usage{
 filter_fastq(
   fastq,
@@ -12,6 +12,9 @@ filter_fastq(
   max_length = NULL,
   min_quality = NULL,
   max_quality = NULL,
+  sample_n = NULL,
+  sample_proportion = NULL,
+  head_n = NULL,
   reverse = FALSE,
   complement = FALSE,
   remove_gaps = FALSE,
@@ -61,6 +64,16 @@ filter_fastq_by_length(
 \item{min_quality, max_quality}{Minimum and maximum average quality passed to
 \verb{seqkit seq -Q/-R}. Use \code{NULL} for no limit.}
 
+\item{sample_n}{Exact number of reads to randomly sample with \verb{seqkit sample2}.
+Use \code{NULL} to disable.}
+
+\item{sample_proportion}{Proportion of reads to randomly sample with
+\verb{seqkit sample2}, between 0 and 1. Use \code{NULL} to disable.}
+
+\item{head_n}{Number of leading reads to keep with \verb{seqkit head}. Use \code{NULL}
+to disable. \code{sample_n}, \code{sample_proportion}, and \code{head_n} are mutually
+exclusive.}
+
 \item{reverse, complement}{Logical. Pass \code{--reverse} or \code{--complement}.}
 
 \item{remove_gaps}{Logical. Pass \code{--remove-gaps}.}
@@ -107,7 +120,8 @@ Invisibly returns a list with \code{status}, \code{command}, \code{args},
 }
 \description{
 \code{filter_fastq()} wraps \verb{seqkit seq} to filter reads by length or average
-quality and optionally apply common sequence transformations.
+quality, or \verb{seqkit sample2}/\verb{seqkit head} to downsample reads. It can also
+apply common sequence transformations.
 }
 \examples{
 reads <- tempfile(fileext = ".fastq.gz")

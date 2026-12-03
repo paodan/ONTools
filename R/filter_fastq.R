@@ -1,7 +1,8 @@
-#' Filter or transform FASTQ records with seqkit seq
+#' Filter, transform, or downsample FASTQ records with SeqKit
 #'
 #' `filter_fastq()` wraps `seqkit seq` to filter reads by length or average
-#' quality and optionally apply common sequence transformations.
+#' quality, or `seqkit sample2`/`seqkit head` to downsample reads. It can also
+#' apply common sequence transformations.
 #'
 #' @param fastq Input FASTQ or FASTQ.GZ file.
 #' @param output_fastq Output FASTQ or FASTQ.GZ file.
@@ -9,6 +10,13 @@
 #'   `seqkit seq -m/-M`. Use `NULL` for no limit.
 #' @param min_quality,max_quality Minimum and maximum average quality passed to
 #'   `seqkit seq -Q/-R`. Use `NULL` for no limit.
+#' @param sample_n Exact number of reads to randomly sample with `seqkit sample2`.
+#'   Use `NULL` to disable.
+#' @param sample_proportion Proportion of reads to randomly sample with
+#'   `seqkit sample2`, between 0 and 1. Use `NULL` to disable.
+#' @param head_n Number of leading reads to keep with `seqkit head`. Use `NULL`
+#'   to disable. `sample_n`, `sample_proportion`, and `head_n` are mutually
+#'   exclusive.
 #' @param reverse,complement Logical. Pass `--reverse` or `--complement`.
 #' @param remove_gaps Logical. Pass `--remove-gaps`.
 #' @param gap_letters Gap letters passed to `--gap-letters` when non-`NULL`.
@@ -49,6 +57,9 @@ filter_fastq <- function(fastq,
                          max_length = NULL,
                          min_quality = NULL,
                          max_quality = NULL,
+                         sample_n = NULL,
+                         sample_proportion = NULL,
+                         head_n = NULL,
                          reverse = FALSE,
                          complement = FALSE,
                          remove_gaps = FALSE,
@@ -112,6 +123,26 @@ filter_fastq <- function(fastq,
   max_length <- validate_optional_positive_integer(max_length, "max_length")
   min_quality <- validate_optional_nonnegative_number(min_quality, "min_quality")
   max_quality <- validate_optional_nonnegative_number(max_quality, "max_quality")
+  sample_n <- validate_optional_positive_integer(sample_n, "sample_n")
+  sample_proportion <- validate_optional_proportion(sample_proportion, "sample_proportion")
+  head_n <- validate_optional_positive_integer(head_n, "head_n")
+  sampling_args <- list(sample_n, sample_proportion, head_n)
+  if (sum(!vapply(sampling_args, is.null, logical(1))) > 1L) {
+    stop("`sample_n`, `sample_proportion`, and `head_n` are mutually exclusive.",
+         call. = FALSE)
+  }
+  if (any(!vapply(sampling_args, is.null, logical(1))) &&
+      (any(!vapply(list(min_length, max_length, min_quality, max_quality),
+                   is.null, logical(1))) ||
+       isTRUE(reverse) || isTRUE(complement) || isTRUE(remove_gaps) ||
+       !is.null(gap_letters) || isTRUE(upper_case) || isTRUE(lower_case) ||
+       isTRUE(dna2rna) || isTRUE(rna2dna) || isTRUE(only_id) ||
+       isTRUE(name) || isTRUE(seq) || isTRUE(qual) || isTRUE(validate_seq) ||
+       !is.null(line_width) || !is.null(seq_type) || !is.null(compress_level) ||
+       !is.null(extra_args))) {
+    stop("Sampling arguments cannot be combined with seqkit filtering or transformation arguments.",
+         call. = FALSE)
+  }
   line_width <- validate_optional_nonnegative_integer(line_width, "line_width")
   threads <- validate_optional_positive_integer(threads, "threads")
   compress_level <- validate_optional_integer(compress_level, "compress_level")
@@ -127,6 +158,9 @@ filter_fastq <- function(fastq,
     max_length = max_length,
     min_quality = min_quality,
     max_quality = max_quality,
+    sample_n = sample_n,
+    sample_proportion = sample_proportion,
+    head_n = head_n,
     reverse = reverse,
     complement = complement,
     remove_gaps = remove_gaps,
@@ -178,7 +212,10 @@ filter_fastq <- function(fastq,
         min_length = min_length,
         max_length = max_length,
         min_quality = min_quality,
-        max_quality = max_quality
+        max_quality = max_quality,
+        sample_n = sample_n,
+        sample_proportion = sample_proportion,
+        head_n = head_n
       ),
       conda_env = conda_env
     )))
@@ -196,7 +233,7 @@ filter_fastq <- function(fastq,
     stderr = stderr
   )
   if (!identical(status, 0L)) {
-    stop("seqkit seq failed with exit status: ", status, call. = FALSE)
+    stop("seqkit command failed with exit status: ", status, call. = FALSE)
   }
 
   invisible(list(
@@ -209,7 +246,10 @@ filter_fastq <- function(fastq,
       min_length = min_length,
       max_length = max_length,
       min_quality = min_quality,
-      max_quality = max_quality
+      max_quality = max_quality,
+      sample_n = sample_n,
+      sample_proportion = sample_proportion,
+      head_n = head_n
     ),
     conda_env = conda_env
   ))
@@ -245,6 +285,9 @@ build_filter_fastq_args <- function(fastq,
                                     max_length,
                                     min_quality,
                                     max_quality,
+                                    sample_n,
+                                    sample_proportion,
+                                    head_n,
                                     reverse,
                                     complement,
                                     remove_gaps,
@@ -263,7 +306,17 @@ build_filter_fastq_args <- function(fastq,
                                     threads,
                                     compress_level,
                                     extra_args) {
-  args <- "seq"
+  subcommand <- if (!is.null(sample_n) || !is.null(sample_proportion)) {
+    "sample2"
+  } else if (!is.null(head_n)) {
+    "head"
+  } else {
+    "seq"
+  }
+  args <- subcommand
+  if (!is.null(sample_n)) args <- c(args, "-n", as.character(sample_n))
+  if (!is.null(sample_proportion)) args <- c(args, "-p", as.character(sample_proportion))
+  if (!is.null(head_n)) args <- c(args, "-n", as.character(head_n))
   if (!is.null(min_length)) args <- c(args, "-m", as.character(min_length))
   if (!is.null(max_length)) args <- c(args, "-M", as.character(max_length))
   if (!is.null(min_quality)) args <- c(args, "-Q", as.character(min_quality))
@@ -299,6 +352,14 @@ validate_optional_positive_integer <- function(x, name) {
 validate_optional_nonnegative_number <- function(x, name) {
   if (is.null(x)) return(NULL)
   validate_nonnegative_number(x, name)
+}
+
+validate_optional_proportion <- function(x, name) {
+  if (is.null(x)) return(NULL)
+  if (!is.numeric(x) || length(x) != 1L || is.na(x) || x < 0 || x > 1) {
+    stop("`", name, "` must be a single number between 0 and 1.", call. = FALSE)
+  }
+  as.numeric(x)
 }
 
 validate_optional_nonnegative_integer <- function(x, name) {
