@@ -16,7 +16,8 @@
 #'   `seqkit sample2`, between 0 and 1. Use `NULL` to disable.
 #' @param head_n Number of leading reads to keep with `seqkit head`. Use `NULL`
 #'   to disable. `sample_n`, `sample_proportion`, and `head_n` are mutually
-#'   exclusive.
+#'   exclusive. When combined with filtering or transformation arguments,
+#'   filtering is performed first and sampling is performed on the result.
 #' @param reverse,complement Logical. Pass `--reverse` or `--complement`.
 #' @param remove_gaps Logical. Pass `--remove-gaps`.
 #' @param gap_letters Gap letters passed to `--gap-letters` when non-`NULL`.
@@ -131,18 +132,6 @@ filter_fastq <- function(fastq,
     stop("`sample_n`, `sample_proportion`, and `head_n` are mutually exclusive.",
          call. = FALSE)
   }
-  if (any(!vapply(sampling_args, is.null, logical(1))) &&
-      (any(!vapply(list(min_length, max_length, min_quality, max_quality),
-                   is.null, logical(1))) ||
-       isTRUE(reverse) || isTRUE(complement) || isTRUE(remove_gaps) ||
-       !is.null(gap_letters) || isTRUE(upper_case) || isTRUE(lower_case) ||
-       isTRUE(dna2rna) || isTRUE(rna2dna) || isTRUE(only_id) ||
-       isTRUE(name) || isTRUE(seq) || isTRUE(qual) || isTRUE(validate_seq) ||
-       !is.null(line_width) || !is.null(seq_type) || !is.null(compress_level) ||
-       !is.null(extra_args))) {
-    stop("Sampling arguments cannot be combined with seqkit filtering or transformation arguments.",
-         call. = FALSE)
-  }
   line_width <- validate_optional_nonnegative_integer(line_width, "line_width")
   threads <- validate_optional_positive_integer(threads, "threads")
   compress_level <- validate_optional_integer(compress_level, "compress_level")
@@ -151,46 +140,71 @@ filter_fastq <- function(fastq,
   dir.create(dirname(output_fastq), recursive = TRUE, showWarnings = FALSE)
   output_fastq <- normalizePath(output_fastq, mustWork = FALSE)
 
-  seqkit_args <- build_filter_fastq_args(
-    fastq = fastq,
-    output_fastq = output_fastq,
-    min_length = min_length,
-    max_length = max_length,
-    min_quality = min_quality,
-    max_quality = max_quality,
-    sample_n = sample_n,
-    sample_proportion = sample_proportion,
-    head_n = head_n,
-    reverse = reverse,
-    complement = complement,
-    remove_gaps = remove_gaps,
-    gap_letters = gap_letters,
-    upper_case = upper_case,
-    lower_case = lower_case,
-    dna2rna = dna2rna,
-    rna2dna = rna2dna,
-    only_id = only_id,
-    name = name,
-    seq = seq,
-    qual = qual,
-    validate_seq = validate_seq,
-    line_width = line_width,
-    seq_type = seq_type,
-    threads = threads,
-    compress_level = compress_level,
-    extra_args = extra_args
-  )
-  seqkit_call <- dehost_fastq_external_call(
-    command = seqkit,
-    args = seqkit_args,
-    conda_env = conda_env,
-    conda = conda
-  )
+  has_preprocessing <- any(!vapply(
+    list(min_length, max_length, min_quality, max_quality, gap_letters,
+         line_width, seq_type, compress_level, extra_args),
+    is.null, logical(1)
+  )) || any(c(reverse, complement, remove_gaps, upper_case, lower_case,
+              dna2rna, rna2dna, only_id, name, seq, qual, validate_seq))
+  has_sampling <- any(!vapply(sampling_args, is.null, logical(1)))
+  intermediate <- NULL
+  if (has_sampling && has_preprocessing) {
+    intermediate <- tempfile("filter_fastq-", fileext = ".fastq")
+    on.exit(unlink(intermediate), add = TRUE)
+  }
 
-  command_string <- paste(
-    c(shQuote(seqkit_call$command), shQuote(seqkit_call$args)),
-    collapse = " "
-  )
+  make_call <- function(input, output, include_sampling, include_preprocessing) {
+    dehost_fastq_external_call(
+      command = seqkit,
+      args = build_filter_fastq_args(
+        fastq = input,
+        output_fastq = output,
+        min_length = if (include_preprocessing) min_length else NULL,
+        max_length = if (include_preprocessing) max_length else NULL,
+        min_quality = if (include_preprocessing) min_quality else NULL,
+        max_quality = if (include_preprocessing) max_quality else NULL,
+        sample_n = if (include_sampling) sample_n else NULL,
+        sample_proportion = if (include_sampling) sample_proportion else NULL,
+        head_n = if (include_sampling) head_n else NULL,
+        reverse = if (include_preprocessing) reverse else FALSE,
+        complement = if (include_preprocessing) complement else FALSE,
+        remove_gaps = if (include_preprocessing) remove_gaps else FALSE,
+        gap_letters = if (include_preprocessing) gap_letters else NULL,
+        upper_case = if (include_preprocessing) upper_case else FALSE,
+        lower_case = if (include_preprocessing) lower_case else FALSE,
+        dna2rna = if (include_preprocessing) dna2rna else FALSE,
+        rna2dna = if (include_preprocessing) rna2dna else FALSE,
+        only_id = if (include_preprocessing) only_id else FALSE,
+        name = if (include_preprocessing) name else FALSE,
+        seq = if (include_preprocessing) seq else FALSE,
+        qual = if (include_preprocessing) qual else FALSE,
+        validate_seq = if (include_preprocessing) validate_seq else FALSE,
+        line_width = if (include_preprocessing) line_width else NULL,
+        seq_type = if (include_preprocessing) seq_type else NULL,
+        threads = threads,
+        compress_level = if (include_preprocessing) compress_level else NULL,
+        extra_args = if (include_preprocessing) extra_args else NULL
+      ),
+      conda_env = conda_env,
+      conda = conda
+    )
+  }
+
+  calls <- if (!is.null(intermediate)) {
+    list(
+      make_call(fastq, intermediate, include_sampling = FALSE,
+                include_preprocessing = TRUE),
+      make_call(intermediate, output_fastq, include_sampling = TRUE,
+                include_preprocessing = FALSE)
+    )
+  } else {
+    list(make_call(fastq, output_fastq, include_sampling = has_sampling,
+                   include_preprocessing = TRUE))
+  }
+  command_strings <- vapply(calls, function(call) paste(
+    c(shQuote(call$command), shQuote(call$args)), collapse = " "
+  ), character(1))
+  command_string <- paste(command_strings, collapse = " && ")
 
   if (isTRUE(echo)) {
     message(command_string)
@@ -204,8 +218,8 @@ filter_fastq <- function(fastq,
   if (isTRUE(dry_run)) {
     return(invisible(list(
       status = NA_integer_,
-      command = seqkit_call$command,
-      args = seqkit_call$args,
+      command = calls[[length(calls)]]$command,
+      args = calls[[length(calls)]]$args,
       command_string = command_string,
       paths = paths,
       filters = list(
@@ -227,19 +241,18 @@ filter_fastq <- function(fastq,
     require_external_command(conda)
   }
 
-  status <- system2(
-    seqkit_call$command,
-    args = seqkit_call$args,
-    stderr = stderr
-  )
-  if (!identical(status, 0L)) {
-    stop("seqkit command failed with exit status: ", status, call. = FALSE)
+  status <- 0L
+  for (call in calls) {
+    status <- system2(call$command, args = call$args, stderr = stderr)
+    if (!identical(status, 0L)) {
+      stop("seqkit command failed with exit status: ", status, call. = FALSE)
+    }
   }
 
   invisible(list(
     status = status,
-    command = seqkit_call$command,
-    args = seqkit_call$args,
+    command = calls[[length(calls)]]$command,
+    args = calls[[length(calls)]]$args,
     command_string = command_string,
     paths = paths,
     filters = list(

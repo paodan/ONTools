@@ -69,6 +69,14 @@ test_that("filter_fastq supports random and leading-read sampling", {
     fastq, output_fastq, head_n = 3000, dry_run = TRUE, echo = FALSE
   )
   expect_equal(leading$args[1:3], c("head", "-n", "3000"))
+
+  filtered_head <- filter_fastq(
+    fastq, output_fastq, min_length = 30, min_quality = 15,
+    head_n = 5000, dry_run = TRUE, echo = FALSE
+  )
+  expect_match(filtered_head$command_string, "seqkit' 'seq", fixed = TRUE)
+  expect_match(filtered_head$command_string, "seqkit' 'head", fixed = TRUE)
+  expect_match(filtered_head$command_string, "&&", fixed = TRUE)
 })
 
 test_that("filter_fastq runs seqkit", {

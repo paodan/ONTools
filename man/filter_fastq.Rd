@@ -72,7 +72,8 @@ Use \code{NULL} to disable.}
 
 \item{head_n}{Number of leading reads to keep with \verb{seqkit head}. Use \code{NULL}
 to disable. \code{sample_n}, \code{sample_proportion}, and \code{head_n} are mutually
-exclusive.}
+exclusive. When combined with filtering or transformation arguments,
+filtering is performed first and sampling is performed on the result.}
 
 \item{reverse, complement}{Logical. Pass \code{--reverse} or \code{--complement}.}
 
