@@ -630,6 +630,8 @@ write_done_marker <- function(done_file,
 #' @param compress_fastq Gzip-compress each published per-POD5 FASTQ fragment.
 #' @param update_qc Logical. After the `.done` marker is written, update one
 #'   cumulative FASTQ statistics plot for the entire `fastq_dir`.
+#' @param update_read_counts Logical. After each `.done` marker is written,
+#'   update `reads_count.tsv` and `reads_count_by_folder.tsv` under `qc_path`.
 #' @param qc_include_unclassified Include `unclassified` in the live QC plot.
 #'   This is independent of `include_unclassified`, which controls whether
 #'   unclassified FASTQ fragments are published.
@@ -734,6 +736,7 @@ process_one_pod5 <- function(pod5_file,
                              include_unclassified = TRUE,
                              compress_fastq = TRUE,
                              update_qc = TRUE,
+                             update_read_counts = TRUE,
                              qc_include_unclassified = include_unclassified,
                              qc_path = NULL,
                              qc_every_n_pod5 = 1L,
@@ -777,6 +780,7 @@ process_one_pod5 <- function(pod5_file,
   check_logical_scalar(include_unclassified, "include_unclassified")
   check_logical_scalar(compress_fastq, "compress_fastq")
   check_logical_scalar(update_qc, "update_qc")
+  check_logical_scalar(update_read_counts, "update_read_counts")
   check_logical_scalar(qc_include_unclassified, "qc_include_unclassified")
   check_logical_scalar(dry_run, "dry_run")
   if (!is.null(qc_path)) check_scalar_character(qc_path, "qc_path")
@@ -895,6 +899,22 @@ process_one_pod5 <- function(pod5_file,
   )
 
   qc_result <- NULL
+  read_counts_result <- NULL
+  if (isTRUE(update_read_counts)) {
+    read_counts_result <- tryCatch(
+      get_reads_counts(
+        fastq_path = fastq_dir,
+        qc_live_path = qc_path,
+        echo = echo,
+        stderr = stderr
+      ),
+      error = function(e) {
+        warning("FASTQ read-count update failed: ", conditionMessage(e),
+                call. = FALSE)
+        NULL
+      }
+    )
+  }
   if (isTRUE(update_qc)) {
     completed_pod5 <- length(list.files(
       state_dir,
@@ -922,6 +942,7 @@ process_one_pod5 <- function(pod5_file,
     demux = demux_result,
     publication = publication,
     qc = qc_result,
+    read_counts = read_counts_result,
     paths = list(
       pod5_file = pod5_file,
       bam_file = normalizePath(bam_file, mustWork = TRUE),
@@ -1042,6 +1063,7 @@ watch_dorado_fastq <- function(pod5_path,
                                include_unclassified = TRUE,
                                compress_fastq = TRUE,
                                update_qc = TRUE,
+                               update_read_counts = TRUE,
                                qc_include_unclassified = include_unclassified,
                                qc_path = NULL,
                                qc_every_n_pod5 = 1L,
@@ -1088,6 +1110,7 @@ watch_dorado_fastq <- function(pod5_path,
   check_logical_scalar(echo, "echo")
   check_logical_scalar(compress_fastq, "compress_fastq")
   check_logical_scalar(update_qc, "update_qc")
+  check_logical_scalar(update_read_counts, "update_read_counts")
   check_logical_scalar(qc_include_unclassified, "qc_include_unclassified")
   if (!is.null(qc_path)) check_scalar_character(qc_path, "qc_path")
   qc_every_n_pod5 <- validate_optional_positive_integer(
@@ -1141,6 +1164,7 @@ watch_dorado_fastq <- function(pod5_path,
           threads = threads, include_unclassified = include_unclassified,
           compress_fastq = compress_fastq,
           update_qc = update_qc,
+          update_read_counts = update_read_counts,
           qc_include_unclassified = qc_include_unclassified,
           qc_path = qc_path,
           qc_every_n_pod5 = qc_every_n_pod5, qc_format = qc_format,
@@ -1189,6 +1213,7 @@ watch_dorado_fastq <- function(pod5_path,
         threads = threads, include_unclassified = include_unclassified,
         compress_fastq = compress_fastq,
         update_qc = update_qc,
+        update_read_counts = update_read_counts,
         qc_include_unclassified = qc_include_unclassified,
         qc_path = qc_path,
         qc_every_n_pod5 = qc_every_n_pod5, qc_format = qc_format,

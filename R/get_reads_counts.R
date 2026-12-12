@@ -19,8 +19,9 @@
 #'   console.
 #'
 #' @return A data frame with one row per immediate parent directory and one
-#'   column, `count`. The unclassified percentage and output path are stored as
-#'   attributes named `unclassified_ratio` and `reads_count_file`.
+#'   column, `count`. The unclassified percentage and output paths are stored as
+#'   attributes named `unclassified_ratio`, `reads_count_file`, and
+#'   `reads_count_by_folder_file`.
 #'
 #' @examples
 #' \dontrun{
@@ -125,6 +126,21 @@ get_reads_counts <- function(fastq_path,
   rownames(cnt_all) <- cnt_all$id
   cnt_all$id <- NULL
 
+  cnt_all_file <- file.path(qc_live_path, "reads_count_by_folder.tsv")
+  cnt_all_output <- data.frame(
+    id = rownames(cnt_all),
+    count = cnt_all$count,
+    stringsAsFactors = FALSE,
+    check.names = FALSE
+  )
+  utils::write.table(
+    cnt_all_output,
+    file = cnt_all_file,
+    sep = "\t",
+    quote = FALSE,
+    row.names = FALSE
+  )
+
   total_count <- sum(cnt_all$count)
   unclassified_count <- if ("unclassified" %in% rownames(cnt_all)) {
     cnt_all["unclassified", "count"]
@@ -140,5 +156,6 @@ get_reads_counts <- function(fastq_path,
 
   attr(cnt_all, "unclassified_ratio") <- unclassified_ratio
   attr(cnt_all, "reads_count_file") <- cnt_file
+  attr(cnt_all, "reads_count_by_folder_file") <- cnt_all_file
   invisible(cnt_all)
 }

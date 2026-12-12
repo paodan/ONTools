@@ -38,8 +38,9 @@ console.}
 }
 \value{
 A data frame with one row per immediate parent directory and one
-column, \code{count}. The unclassified percentage and output path are stored as
-attributes named \code{unclassified_ratio} and \code{reads_count_file}.
+column, \code{count}. The unclassified percentage and output paths are stored as
+attributes named \code{unclassified_ratio}, \code{reads_count_file}, and
+\code{reads_count_by_folder_file}.
 }
 \description{
 \code{get_reads_counts()} finds FASTQ and FASTQ.GZ files below \code{fastq_path},

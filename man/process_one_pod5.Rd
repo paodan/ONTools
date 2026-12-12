@@ -16,6 +16,7 @@ process_one_pod5(
   include_unclassified = TRUE,
   compress_fastq = TRUE,
   update_qc = TRUE,
+  update_read_counts = TRUE,
   qc_include_unclassified = include_unclassified,
   qc_path = NULL,
   qc_every_n_pod5 = 1L,
@@ -63,6 +64,9 @@ aliases. The file is read in place and is not copied into \code{run_path}.}
 
 \item{update_qc}{Logical. After the \code{.done} marker is written, update one
 cumulative FASTQ statistics plot for the entire \code{fastq_dir}.}
+
+\item{update_read_counts}{Logical. After each \code{.done} marker is written,
+update \code{reads_count.tsv} and \code{reads_count_by_folder.tsv} under \code{qc_path}.}
 
 \item{qc_include_unclassified}{Include \code{unclassified} in the live QC plot.
 This is independent of \code{include_unclassified}, which controls whether
