@@ -269,6 +269,7 @@ run_gene_editing_pipeline <- function(
     collect_results = FALSE,
     overwrite = overwrite,
     continue_on_error = continue_on_error,
+    amplicon_extra_args = paste("--reads_downsampling_size", max_reads), ### downsample the reads
     dry_run = dry_run,
     echo = echo
   )
