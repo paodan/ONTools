@@ -333,7 +333,7 @@ make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
       source = c(paths$ref_sanitized, paste0(paths$ref_sanitized, ".fai"),
                  unlist(paths[c("xlsx_file_full", "xlsx_file_filtered", "sample_info_path",
                                 "work_bam_path", "work_qc_path", "work_ab1_path")])),
-      destination_dir = paths$delivery_path)
+      destination_dir = paths$delivery_path, overwrite = TRUE)
   }
   return(list(sample_info_valid = sample_info, paths = paths))
 }
