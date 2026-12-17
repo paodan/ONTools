@@ -125,10 +125,29 @@ subset_bam_reads <- function(bam,
   check_logical_scalar(index_output, "index_output")
   check_logical_scalar(overwrite, "overwrite")
   coverage <- match.arg(coverage)
-  region_start <- validate_positive_integer(region_start, "region_start")
-  region_end <- validate_positive_integer(region_end, "region_end")
-  if (region_end < region_start) {
-    stop("`region_end` must be greater than or equal to `region_start`.",
+  region_start <- suppressWarnings(as.integer(region_start))
+  region_end <- suppressWarnings(as.integer(region_end))
+  if (length(region_start) == 1L && !is.null(reference_name)) {
+    region_start <- rep(region_start, length(reference_name))
+  }
+  if (length(region_end) == 1L && !is.null(reference_name)) {
+    region_end <- rep(region_end, length(reference_name))
+  }
+  if (length(region_start) < 1L || length(region_end) < 1L ||
+      length(region_start) != length(region_end) ||
+      anyNA(region_start) || anyNA(region_end) ||
+      any(region_start < 1L) || any(region_end < 1L) ||
+      any(region_end < region_start)) {
+    stop("`region_start` and `region_end` must contain positive integer ",
+         "intervals with start <= end.", call. = FALSE)
+  }
+  if (is.null(reference_name) && length(region_start) != 1L) {
+    stop("Vector regions require one region per `reference_name`.",
+         call. = FALSE)
+  }
+  if (!is.null(reference_name) &&
+      length(region_start) != length(reference_name)) {
+    stop("Vector regions must contain one interval per `reference_name`.",
          call. = FALSE)
   }
   min_mapq <- validate_nonnegative_integer(min_mapq, "min_mapq")
@@ -200,10 +219,18 @@ subset_bam_reads <- function(bam,
       reference_match <- reference_match &
         as.character(records$rname) %in% reference_name
     }
-    region_match <- if (coverage == "complete") {
-      alignment_start <= region_start & alignment_end >= region_end
+    if (is.null(reference_name)) {
+      record_start <- rep(region_start[[1L]], record_count)
+      record_end <- rep(region_end[[1L]], record_count)
     } else {
-      alignment_start <= region_end & alignment_end >= region_start
+      region_index <- match(as.character(records$rname), reference_name)
+      record_start <- region_start[region_index]
+      record_end <- region_end[region_index]
+    }
+    region_match <- if (coverage == "complete") {
+      alignment_start <= record_start & alignment_end >= record_end
+    } else {
+      alignment_start <= record_end & alignment_end >= record_start
     }
     eligible <- which(
       valid_cigar & reference_match & !is.na(region_match) & region_match

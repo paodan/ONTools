@@ -169,6 +169,27 @@ test_that("multiple references can be sampled independently", {
   expect_equal(Rsamtools::countBam(output)$records, 3L)
 })
 
+test_that("multiple references can use distinct intervals", {
+  directory <- tempfile("subset-bam-")
+  dir.create(directory)
+  bam <- make_subset_test_bam(directory)
+  output <- file.path(directory, "multiple-distinct-regions.bam")
+
+  result <- subset_bam_reads(
+    bam,
+    output,
+    reference_name = c("refA", "refB"),
+    region_start = c(10, 1),
+    region_end = c(15, 20),
+    max_reads = 2000
+  )
+
+  expect_equal(result$eligible_reads, 4L)
+  expect_equal(result$region_start, c(10L, 1L))
+  expect_equal(result$region_end, c(15L, 20L))
+  expect_equal(Rsamtools::countBam(output)$records, 4L)
+})
+
 test_that("NULL reference_name samples across every reference", {
   directory <- tempfile("subset-bam-")
   dir.create(directory)

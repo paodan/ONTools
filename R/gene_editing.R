@@ -1632,14 +1632,23 @@ normalize_editing_sample_info <- function(sample_info) {
     stop("`sample_info$ref_name` contains missing or empty values.",
          call. = FALSE)
   }
-  region_start <- suppressWarnings(as.integer(sample_info$region_start))
-  region_end <- suppressWarnings(as.integer(sample_info$region_end))
-  if (anyNA(region_start) || anyNA(region_end) || any(region_start < 1L) ||
-      any(region_end < region_start)) {
-    stop("Sample editing regions must contain positive integers with start <= end.",
-         call. = FALSE)
-  }
-  sample_info$barcode <- barcode
+
+  expanded <- lapply(seq_len(nrow(sample_info)), function(i) {
+    regions <- parse_gene_editing_reference_regions(
+      ref_name[[i]], sample_info$region_start[[i]], sample_info$region_end[[i]]
+    )
+    rows <- sample_info[rep(i, nrow(regions)), , drop = FALSE]
+    rows$ref_name <- regions$ref_name
+    rows$region_start <- regions$region_start
+    rows$region_end <- regions$region_end
+    rows
+  })
+  sample_info <- do.call(rbind, expanded)
+  rownames(sample_info) <- NULL
+  ref_name <- as.character(sample_info$ref_name)
+  region_start <- as.integer(sample_info$region_start)
+  region_end <- as.integer(sample_info$region_end)
+  sample_info$barcode <- as.character(sample_info$barcode)
   sample_info$ref_name <- ref_name
   sample_info$region_start <- region_start
   sample_info$region_end <- region_end

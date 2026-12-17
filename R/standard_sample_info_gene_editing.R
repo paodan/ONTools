@@ -22,8 +22,9 @@
 #'   and reference-sequence name.
 #' @param ref_region_start_column,ref_region_end_column Character scalars
 #'   identifying the source columns containing the closed, 1-based editing
-#'   interval. Values must be positive whole numbers and start must not exceed
-#'   end.
+#'   interval. Values may be single positive whole numbers or pipe-delimited
+#'   values paired by position with multiple reference names. A single interval
+#'   is broadcast to all references; paired intervals must have matching counts.
 #' @param ref_sanitized_file A single non-empty character string giving the
 #'   sanitized-reference filename relative to `input_path_root`. The default is
 #'   `"reference_sanitized_seqIDs.fasta"`.
@@ -31,7 +32,8 @@
 #' @return A data frame with one row per input row and the following columns:
 #'
 #' * `sample_id`, `barcode`, `ref_name`, `region_start`, and `region_end`: the
-#'   canonical ONTools gene-editing sample-information fields;
+#'   canonical ONTools gene-editing sample-information fields. Multiple
+#'   reference intervals are expanded internally for analysis;
 #' * `bam_file_origin`: the expected source BAM under
 #'   `input_path_root/<barcode>/alignments/`;
 #' * `bam_file`: the standardized work BAM under `work_path/Bam/`;
@@ -175,22 +177,32 @@ standard_sample_info_gene_editing <- function(
     standardized$ref_name,
     "ref_name"
   )
-  standardized$region_start <- parse_gene_editing_coordinate(
-    standardized$region_start,
-    "region_start"
-  )
-  standardized$region_end <- parse_gene_editing_coordinate(
-    standardized$region_end,
-    "region_end"
-  )
-
-  invalid_interval <- standardized$region_start > standardized$region_end
-  if (any(invalid_interval)) {
-    stop(
-      "Editing-region start must be less than or equal to end; invalid row(s): ",
-      paste(which(invalid_interval), collapse = ", "),
-      call. = FALSE
+  parsed_regions <- lapply(seq_len(nrow(standardized)), function(i) {
+    parse_gene_editing_reference_regions(
+      standardized$ref_name[[i]],
+      standardized$region_start[[i]],
+      standardized$region_end[[i]]
     )
+  })
+  standardized$ref_name <- vapply(
+    parsed_regions,
+    function(x) paste(x$ref_name, collapse = "|"),
+    character(1)
+  )
+  standardized$region_start <- vapply(
+    seq_along(parsed_regions),
+    function(i) paste(parsed_regions[[i]]$region_start, collapse = "|"),
+    character(1)
+  )
+  standardized$region_end <- vapply(
+    seq_along(parsed_regions),
+    function(i) paste(parsed_regions[[i]]$region_end, collapse = "|"),
+    character(1)
+  )
+  scalar_regions <- vapply(parsed_regions, nrow, integer(1)) == 1L
+  if (all(scalar_regions)) {
+    standardized$region_start <- as.integer(standardized$region_start)
+    standardized$region_end <- as.integer(standardized$region_end)
   }
   validate_gene_editing_path_component(standardized$sample_id, "sample_id")
   validate_gene_editing_path_component(standardized$barcode, "barcode")
@@ -252,6 +264,59 @@ parse_gene_editing_coordinate <- function(x, name) {
     )
   }
   as.integer(value)
+}
+
+# Parse the compact submission-sheet representation. A single interval is
+# broadcast to all references; otherwise all three fields must have the same
+# number of pipe-delimited values.
+parse_gene_editing_reference_regions <- function(ref_name, region_start,
+                                                 region_end) {
+  split_field <- function(x, name) {
+    if (length(x) != 1L || is.na(x)) {
+      stop("`", name, "` must contain one non-empty value.", call. = FALSE)
+    }
+    values <- trimws(unlist(strsplit(as.character(x), "\\|", fixed = FALSE),
+                            use.names = FALSE))
+    if (length(values) == 0L || any(!nzchar(values))) {
+      stop("`", name, "` contains an empty pipe-delimited value.",
+           call. = FALSE)
+    }
+    values
+  }
+
+  references <- split_field(ref_name, "ref_name")
+  starts <- split_field(region_start, "region_start")
+  ends <- split_field(region_end, "region_end")
+  n <- length(references)
+  if (length(starts) == 1L && length(ends) == 1L) {
+    starts <- rep(starts, n)
+    ends <- rep(ends, n)
+  } else if (length(starts) != n || length(ends) != n) {
+    stop(
+      "When multiple references are supplied, `region_start` and `region_end` ",
+      "must both contain one value or exactly one value per reference.",
+      call. = FALSE
+    )
+  }
+  if (anyDuplicated(references)) {
+    stop("`ref_name` contains duplicated reference names.", call. = FALSE)
+  }
+  starts <- parse_gene_editing_coordinate(starts, "region_start")
+  ends <- parse_gene_editing_coordinate(ends, "region_end")
+  invalid <- starts > ends
+  if (any(invalid)) {
+    stop(
+      "Editing-region start must be less than or equal to end; invalid ",
+      "reference(s): ", paste(references[invalid], collapse = ", "),
+      call. = FALSE
+    )
+  }
+  data.frame(
+    ref_name = references,
+    region_start = starts,
+    region_end = ends,
+    stringsAsFactors = FALSE
+  )
 }
 
 validate_gene_editing_sample_barcode_mapping <- function(sample_id, barcode) {

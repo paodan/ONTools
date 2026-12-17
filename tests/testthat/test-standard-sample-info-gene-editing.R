@@ -143,6 +143,53 @@ test_that("standard_sample_info_gene_editing validates values and intervals", {
   )
 })
 
+test_that("standard_sample_info_gene_editing supports paired pipe-delimited regions", {
+  sample_info <- data.frame(
+    Sample_HiTOM = "S01",
+    barcode = "barcode001",
+    Reference_name = "ampA|ampB|ampC",
+    Reference_Region_Start = "120|135|80",
+    Reference_Region_End = "150|165|110"
+  )
+
+  result <- standard_sample_info_gene_editing(sample_info, "input", "delivery")
+  expect_equal(result$ref_name, "ampA|ampB|ampC")
+  expect_equal(result$region_start, "120|135|80")
+  expect_equal(result$region_end, "150|165|110")
+})
+
+test_that("single interval values are broadcast and mixed interval cardinality is rejected", {
+  shared <- data.frame(
+    Sample_HiTOM = "S01", barcode = "barcode001",
+    Reference_name = "ampA|ampB",
+    Reference_Region_Start = 120, Reference_Region_End = 150
+  )
+  result <- standard_sample_info_gene_editing(shared, "input", "delivery")
+  expect_equal(result$region_start, "120|120")
+  expect_equal(result$region_end, "150|150")
+
+  mixed <- shared
+  mixed$Reference_Region_Start <- "120|135"
+  expect_error(
+    standard_sample_info_gene_editing(mixed, "input", "delivery"),
+    "must both contain one value or exactly one value per reference"
+  )
+})
+
+test_that("editing batch normalization expands paired reference intervals", {
+  sample_info <- data.frame(
+    barcode = "barcode001",
+    ref_name = "ampA|ampB",
+    region_start = "120|135",
+    region_end = "150|165",
+    bam_file = tempfile(fileext = ".bam")
+  )
+  normalized <- ONTools:::normalize_editing_sample_info(sample_info)
+  expect_equal(normalized$ref_name, c("ampA", "ampB"))
+  expect_equal(normalized$region_start, c(120L, 135L))
+  expect_equal(normalized$region_end, c(150L, 165L))
+})
+
 test_that("standard_sample_info_gene_editing prevents sample output collisions", {
   sample_info <- data.frame(
     Sample_HiTOM = c("S01", "S01"),

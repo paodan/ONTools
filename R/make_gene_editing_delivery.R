@@ -9,8 +9,10 @@
 #' `sample_info` is expected to contain one row per sample/barcode. A row may
 #' specify multiple candidate references in `ref_name` by separating their
 #' names with `"|"`, for example `"PLA3-A|PLA3-B|PLA3-D"`. The row's
-#' `region_start` and `region_end` are applied to every reference named in that
-#' row. The names in `ref_name` refer to the names used by `ref_all`; `re_names`
+#' A single `region_start`/`region_end` is broadcast to every reference named
+#' in the row for backward compatibility; pipe-delimited intervals are matched
+#' by position. The names in `ref_name` refer to the names used by `ref_all`;
+#' `re_names`
 #' maps the sanitized names stored in the BAM and sanitized FASTA to those
 #' reference names.
 #'
@@ -34,8 +36,8 @@
 #'   [standard_sample_info_gene_editing()]. It must contain `sample_id`,
 #'   `barcode`, `ref_name`, `region_start`, `region_end`, `bam_file_origin`,
 #'   `bam_file`, `output_fastq`, `reference_file`, and `ab1_file`. Multiple
-#'   references in `ref_name` must be separated by `"|"` and share the row's
-#'   analysis interval.
+#'   references in `ref_name` must be separated by `"|"`. `region_start` and
+#'   `region_end` may each be a single value or matching pipe-delimited values.
 #' @param paths A named path list, normally returned by
 #'   [standard_paths_gene_editing()]. It must contain `ref_sanitized`,
 #'   `xlsx_file_full`, `xlsx_file_filtered`, `sample_info_path`,
@@ -181,15 +183,6 @@ make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
     stop("`", paste(missing_col, collapse = "`, `"), "` column must exist in `sample_info`")
   }
 
-  sample_info$region_start = pmax(1, sample_info$region_start - upstream)
-
-  sample_info$region_end = sapply(1:nrow(sample_info), function(x) {
-    nm = strsplit(sample_info$ref_name[x], split = "\\|")[[1]]
-    min(Biostrings::width(ref_all[nm]),
-        sample_info$region_end[x] + downstream)
-  })
-
-
   path_names = c("ref_sanitized", "xlsx_file_full", "xlsx_file_filtered", "sample_info_path",
                  "work_bam_path", "work_qc_path", "work_ab1_path", "delivery_path")
   not_exist_paths = path_names[!(path_names %in% names(paths))]
@@ -206,19 +199,38 @@ make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
   }
 
   sanitized_ref_name = function(x, re_names){
-    names(re_names)[re_names %in% strsplit(x, "\\|")[[1]]]
+    refs = trimws(strsplit(x, "\\|")[[1]])
+    if (is.null(re_names)) return(refs)
+    vapply(refs, function(ref) {
+      hit = names(re_names)[unname(re_names) == ref]
+      if (length(hit) == 0L) ref else hit[[1L]]
+    }, character(1))
+  }
+
+  reference_regions = function(i) {
+    regions = parse_gene_editing_reference_regions(
+      sample_info$ref_name[[i]], sample_info$region_start[[i]],
+      sample_info$region_end[[i]]
+    )
+    regions$region_start = pmax(1L, regions$region_start - upstream)
+    regions$region_end = pmin(
+      as.integer(Biostrings::width(ref_all[regions$ref_name])),
+      regions$region_end + downstream
+    )
+    regions
   }
 
   if(run_subset_bam_step){
     message("run_subset_bam_step")
     tmp = mclapply(1:nrow(sample_info), function(mi){
-      # if(file.exists(sample_info$bam_file_origin[mi])){}
+      regions = reference_regions(mi)
       subset_bam_reads(bam = sample_info$bam_file_origin[mi],
                        output_bam = sample_info$bam_file[mi],
-                       reference_name = sanitized_ref_name(sample_info$ref_name[mi], re_names),
+                       reference_name = sanitized_ref_name(
+                         paste(regions$ref_name, collapse = "|"), re_names),
                        min_mapq = 20, max_reads = max_reads,
-                       region_start = sample_info$region_start[mi],
-                       region_end = sample_info$region_end[mi],
+                       region_start = regions$region_start,
+                       region_end = regions$region_end,
                        coverage = "complete",
                        primary_only = TRUE,
                        seed = 1234, index_output = TRUE, overwrite = TRUE)
@@ -311,10 +323,14 @@ make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
     tmp = mclapply(1:nrow(sample_info), function(i){
       if(file.exists(sample_info$bam_file[i])){
         ref_names = sanitized_ref_name(sample_info$ref_name[[i]], re_names)
-        for(ci in ref_names){
+        regions = reference_regions(i)
+        for(j in seq_along(ref_names)){
+          ci = ref_names[[j]]
           xxx = igv_snapshot(genome_fasta = sample_info$reference_file[i],
                              bam = sample_info$bam_file[i],
                              chr = ci,
+                             start = regions$region_start[[j]],
+                             end = regions$region_end[[j]],
                              out_dir = file.path(paths$work_qc_path, "IGV"),
                              igv = igv,
                              dry_run = F,
