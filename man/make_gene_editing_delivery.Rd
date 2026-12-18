@@ -30,8 +30,8 @@ make_gene_editing_delivery(
 \code{\link[=standard_sample_info_gene_editing]{standard_sample_info_gene_editing()}}. It must contain \code{sample_id},
 \code{barcode}, \code{ref_name}, \code{region_start}, \code{region_end}, \code{bam_file_origin},
 \code{bam_file}, \code{output_fastq}, \code{reference_file}, and \code{ab1_file}. Multiple
-references in \code{ref_name} must be separated by \code{"|"} and share the row's
-analysis interval.}
+references in \code{ref_name} must be separated by \code{"|"}. \code{region_start} and
+\code{region_end} may each be a single value or matching pipe-delimited values.}
 
 \item{paths}{A named path list, normally returned by
 \code{\link[=standard_paths_gene_editing]{standard_paths_gene_editing()}}. It must contain \code{ref_sanitized},
@@ -106,8 +106,10 @@ directory.
 \code{sample_info} is expected to contain one row per sample/barcode. A row may
 specify multiple candidate references in \code{ref_name} by separating their
 names with \code{"|"}, for example \code{"PLA3-A|PLA3-B|PLA3-D"}. The row's
-\code{region_start} and \code{region_end} are applied to every reference named in that
-row. The names in \code{ref_name} refer to the names used by \code{ref_all}; \code{re_names}
+A single \code{region_start}/\code{region_end} is broadcast to every reference named
+in the row for backward compatibility; pipe-delimited intervals are matched
+by position. The names in \code{ref_name} refer to the names used by \code{ref_all};
+\code{re_names}
 maps the sanitized names stored in the BAM and sanitized FASTA to those
 reference names.
 
@@ -125,7 +127,8 @@ ratio threshold of zero; the workbook at \code{paths$xlsx_file_filtered} uses
 One synthetic AB1 file is generated for every sanitized reference associated
 with a sample. The reference name is inserted before the \code{.ab1} suffix of
 \code{sample_info$ab1_file}. FASTQ and read-length QC outputs are generated once
-per row. IGV snapshots are generated once per sanitized reference.
+per row. IGV snapshots are generated once per sanitized reference and show
+the complete reference sequence.
 
 Source-BAM rows that do not exist are removed before processing. After the
 optional subset step, rows whose work BAM does not exist are also removed.

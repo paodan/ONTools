@@ -42,8 +42,9 @@ and reference-sequence name.}
 
 \item{ref_region_start_column, ref_region_end_column}{Character scalars
 identifying the source columns containing the closed, 1-based editing
-interval. Values must be positive whole numbers and start must not exceed
-end.}
+interval. Values may be single positive whole numbers or pipe-delimited
+values paired by position with multiple reference names. A single interval
+is broadcast to all references; paired intervals must have matching counts.}
 
 \item{ref_sanitized_file}{A single non-empty character string giving the
 sanitized-reference filename relative to \code{input_path_root}. The default is
@@ -53,7 +54,8 @@ sanitized-reference filename relative to \code{input_path_root}. The default is
 A data frame with one row per input row and the following columns:
 \itemize{
 \item \code{sample_id}, \code{barcode}, \code{ref_name}, \code{region_start}, and \code{region_end}: the
-canonical ONTools gene-editing sample-information fields;
+canonical ONTools gene-editing sample-information fields. Multiple
+reference intervals are expanded internally for analysis;
 \item \code{bam_file_origin}: the expected source BAM under
 \verb{input_path_root/<barcode>/alignments/};
 \item \code{bam_file}: the standardized work BAM under \verb{work_path/Bam/};
