@@ -302,16 +302,39 @@ make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
       sample_info_mi = sample_info[mi,,drop = FALSE]
       fastq_file_mi = sample_info_mi$output_fastq
       if(file.exists(fastq_file_mi)){
-        p = plot_fastq_peaks(fastq_file_mi,
-                             min_distance = (sample_info_mi$region_end - sample_info_mi$region_start)/2,
-                             left_offset = (sample_info_mi$region_end - sample_info_mi$region_start)/3,
-                             right_offset = (sample_info_mi$region_end - sample_info_mi$region_start)/3,
-                             print_plots = FALSE, subtitle = sample_info_mi$sample_id)
+        # `region_start` and `region_end` may contain one value per reference,
+        # separated by `|`.  Read-length QC produces one plot for the whole
+        # FASTQ, so combine the paired intervals into one scalar parameter.
+        regions = parse_gene_editing_reference_regions(
+          sample_info_mi$ref_name[[1]],
+          sample_info_mi$region_start[[1]],
+          sample_info_mi$region_end[[1]]
+        )
+        region_width = max(
+          1,
+          max(regions$region_end - regions$region_start)
+        )
+        p = plot_fastq_peaks(
+          fastq_file_mi,
+          min_distance = region_width / 2,
+          left_offset = region_width / 3,
+          right_offset = region_width / 3,
+          print_plots = FALSE,
+          subtitle = sample_info_mi$sample_id[[1]]
+        )
 
-        file_mi = gsub(".fastq.gz", "_read_length.png", basename(fastq_file_mi))
-        ggplot2::ggsave(filename = file.path(paths$work_qc_path,  "Read_length", file_mi),
-                        plot = p[[1]], width = 7, height = 4.5, create.dir = TRUE)
-        return(1)
+        if(length(p) == 0L || is.null(p[[1L]])) return(0L)
+
+        file_stem = sub(
+          "\\.(fastq|fq)(\\.gz)?$", "",
+          basename(fastq_file_mi), ignore.case = TRUE
+        )
+        file_mi = paste0(file_stem, "_read_length.png")
+        ggplot2::ggsave(
+          filename = file.path(paths$work_qc_path, "Read_length", file_mi),
+          plot = p[[1L]], width = 7, height = 4.5, create.dir = TRUE
+        )
+        return(1L)
       } else {
         return(0)
       }
