@@ -30,7 +30,8 @@
 #' One synthetic AB1 file is generated for every sanitized reference associated
 #' with a sample. The reference name is inserted before the `.ab1` suffix of
 #' `sample_info$ab1_file`. FASTQ and read-length QC outputs are generated once
-#' per row. IGV snapshots are generated once per sanitized reference.
+#' per row. IGV snapshots are generated once per sanitized reference and show
+#' the complete reference sequence.
 #'
 #' @param sample_info A data frame in the format returned by
 #'   [standard_sample_info_gene_editing()]. It must contain `sample_id`,
@@ -323,14 +324,11 @@ make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
     tmp = mclapply(1:nrow(sample_info), function(i){
       if(file.exists(sample_info$bam_file[i])){
         ref_names = sanitized_ref_name(sample_info$ref_name[[i]], re_names)
-        regions = reference_regions(i)
         for(j in seq_along(ref_names)){
           ci = ref_names[[j]]
           xxx = igv_snapshot(genome_fasta = sample_info$reference_file[i],
                              bam = sample_info$bam_file[i],
                              chr = ci,
-                             start = regions$region_start[[j]],
-                             end = regions$region_end[[j]],
                              out_dir = file.path(paths$work_qc_path, "IGV"),
                              igv = igv,
                              dry_run = F,
