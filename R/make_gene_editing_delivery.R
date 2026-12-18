@@ -221,6 +221,19 @@ make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
     regions
   }
 
+  # Use the same expanded interval for event calling as for BAM subsetting.
+  # Keep `min_anchor = 0` below so the interval is not expanded twice.
+  event_sample_info = sample_info
+  for(mi in seq_len(nrow(event_sample_info))){
+    regions = reference_regions(mi)
+    event_sample_info$region_start[[mi]] = paste(
+      regions$region_start, collapse = "|"
+    )
+    event_sample_info$region_end[[mi]] = paste(
+      regions$region_end, collapse = "|"
+    )
+  }
+
   if(run_subset_bam_step){
     message("run_subset_bam_step")
     tmp = mclapply(1:nrow(sample_info), function(mi){
@@ -245,11 +258,13 @@ make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
 
   if(run_variant_calling){
     message("run_variant_calling")
-    # Generate the gene variant tables
+      # Generate the gene variant tables
     for(fi in c("xlsx_file_full", "xlsx_file_filtered")){
       # Remove the low quality events (100 seconds)
       res_all_rbind_0.50 = ONTools::run_editing_batch2(
-        sample_info = sample_info[file.exists(sample_info$bam_file),,drop = FALSE],
+        sample_info = event_sample_info[
+          file.exists(event_sample_info$bam_file),,drop = FALSE
+        ],
         ref_all = ref_all,
         re_names = re_names,
         cache_dir = paths$event_cache_dir,
