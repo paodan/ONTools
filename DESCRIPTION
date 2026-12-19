@@ -1,13 +1,28 @@
 Package: ONTools
 Title: Utilities for Oxford Nanopore Sequencing Results
-Version: 0.2.3
+Version: 0.2.4
 Authors@R:
     person("Weiyang", "Tao", role = c("aut", "cre"),
-           email = "weiyang.tao@example.com")
+           email = "weiyangtao1513@gmail.com")
 Author: Weiyang Tao [aut, cre]
-Maintainer: Weiyang Tao <weiyang.tao@example.com>
-Description: Utilities for Oxford Nanopore sequencing results, including DNA
-    sequence comparison and quality-control plots for sequencing summary files.
+Maintainer: Weiyang Tao <weiyangtao1513@gmail.com>
+Description: A collection of utilities for processing and interpreting Oxford
+    Nanopore Technologies (ONT) sequencing data. The package provides tools for
+    organizing sequencing projects, converting and filtering FASTQ and BAM
+    files, inspecting read length, quality, yield, and coverage, and producing
+    quality-control plots from MinKNOW or Dorado sequencing summaries. It also
+    supports sequence alignment and comparison, consensus evaluation, reference
+    mapping, de novo assembly, BAM/VCF summarization, variant and linked-mutation
+    analysis, and the generation of alignment visualizations and synthetic AB1
+    chromatograms. Convenience wrappers and higher-level workflows are included
+    for Dorado basecalling and demultiplexing, amplicon consensus and variant
+    analysis, 16S and ITS profiling, bacterial genome analysis, and targeted gene
+    editing experiments. Additional helpers integrate selected QIIME 2 and
+    Nextflow workflows and facilitate the collection, formatting, quality
+    assessment, and delivery of analysis results. Several functions invoke
+    external software such as Dorado, samtools, seqkit, Flye, IGV, QIIME 2, and
+    Nextflow; these tools must be installed separately when the corresponding
+    functionality is used.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
