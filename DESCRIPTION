@@ -1,6 +1,6 @@
 Package: ONTools
 Title: Utilities for Oxford Nanopore Sequencing Results
-Version: 0.2.4
+Version: 0.2.5
 Authors@R:
     person("Weiyang", "Tao", role = c("aut", "cre"),
            email = "weiyangtao1513@gmail.com")

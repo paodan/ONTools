@@ -82,6 +82,46 @@ test_that("run_gene_editing_pipeline filters other analysis types", {
   )
 })
 
+test_that("gene-editing samples are grouped by normalized reference sets", {
+  sample_file <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(
+    Test_number = c("NS1", "NS2", "NS3"),
+    Min_Read_Length = 100,
+    Max_Read_Length = 500,
+    stringsAsFactors = FALSE
+  ), sample_file, row.names = FALSE)
+  reference_file <- tempfile(fileext = ".fasta")
+  writeLines(c(
+    ">ref_A", "ACGT", ">ref_B", "TGCA", ">ref_C", "AAAA"
+  ), reference_file)
+  reference_info <- list(PM001 = data.frame(
+    barcode = c("NS1", "NS2", "NS2", "NS3"),
+    ref_name = c("ref_A", "ref_B", "ref_A|ref_B", "ref_C"),
+    stringsAsFactors = FALSE
+  ))
+
+  plan <- ONTools:::build_gene_editing_variant_plan(
+    sample_info_files = c(PM001 = sample_file),
+    reference_info = reference_info,
+    references = c(PM001 = reference_file),
+    result_path = tempfile("gene-editing-result-"),
+    sample_key_col = "Test_number",
+    overwrite = TRUE,
+    dry_run = TRUE
+  )
+
+  expect_equal(
+    plan$groups_by_project$PM001,
+    c("PM001__refset_01", "PM001__refset_02", "PM001__refset_03")
+  )
+  expect_equal(
+    unname(lapply(plan$references, function(path) {
+      names(Biostrings::readDNAStringSet(path))
+    })),
+    list("ref_A", c("ref_A", "ref_B"), "ref_C")
+  )
+})
+
 test_that("run_gene_editing_pipeline rejects unavailable requested projects", {
   run_path <- tempfile("gene-editing-run-")
   edit_dir <- tempfile("gene-editing-tables-")

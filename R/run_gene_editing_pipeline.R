@@ -72,12 +72,19 @@
 #'
 #' If retained rows within one project have different read-length limits, the
 #' widest inclusive range is used: the smallest minimum and largest maximum.
-#' This permits multiple edited amplicons from the same project to share one
-#' project-specific workflow invocation.
+#' Samples are then partitioned by their normalized reference-sequence set, so
+#' each workflow invocation sees only the references relevant to that partition.
 #'
 #' FASTQ inputs are staged as symbolic links. Original FASTQ files are never
 #' moved. Reference-name mapping is built from the original project FASTA and
 #' the workflow's sanitized FASTA before gene-editing delivery begins.
+#'
+#' Within each project, samples are grouped by their normalized
+#' `Reference_name` set. Each group is aligned against a FASTA containing only
+#' the references used by that group. This prevents a sample from competing
+#' with unrelated, highly similar references in the same project. The
+#' resulting sample-to-BAM mapping is retained so downstream gene-editing
+#' steps continue to use the correct alignment for every sample.
 #'
 #' @examples
 #' \dontrun{
@@ -251,10 +258,20 @@ run_gene_editing_pipeline <- function(
     overwrite_reference = overwrite_reference
   )
 
-  variant <- make_variant_delivery_from_fastq(
-    fastq_dir = fastq_dir,
+  variant_plan <- build_gene_editing_variant_plan(
     sample_info_files = prepared$files[projects],
+    reference_info = editing$sampleInfo_edit,
     references = editing$ref_file[projects],
+    result_path = result_path,
+    sample_key_col = barcode_column,
+    overwrite = overwrite_reference,
+    dry_run = dry_run
+  )
+
+  variant_raw <- make_variant_delivery_from_fastq(
+    fastq_dir = fastq_dir,
+    sample_info_files = variant_plan$sample_info_files,
+    references = variant_plan$references,
     result_path = result_path,
     delivery_path = delivery_path,
     sample_key_col = barcode_column,
@@ -272,6 +289,14 @@ run_gene_editing_pipeline <- function(
     amplicon_extra_args = paste("--reads_downsampling_size", max_reads), ### downsample the reads
     dry_run = dry_run,
     echo = echo
+  )
+
+  variant <- finalize_gene_editing_variant_results(
+    variant_raw = variant_raw,
+    variant_plan = variant_plan,
+    projects = projects,
+    result_path = result_path,
+    dry_run = dry_run
   )
 
   gene_results <- stats::setNames(vector("list", length(projects)), projects)
@@ -328,6 +353,15 @@ run_gene_editing_pipeline <- function(
       )
       project_sample_info <- editing$sampleInfo_edit[[project]]
       project_sample_info$reference_file <- paths$ref_sanitized
+      sample_bams <- variant$groups[[project]]$sample_bam_paths
+      project_sample_info$bam_file_origin <- unname(
+        sample_bams[project_sample_info$barcode]
+      )
+      if (anyNA(project_sample_info$bam_file_origin) ||
+          any(!nzchar(project_sample_info$bam_file_origin))) {
+        stop("No workflow BAM mapping was found for one or more samples in project `",
+             project, "`.", call. = FALSE)
+      }
       result <- make_gene_editing_delivery(
         sample_info = project_sample_info,
         paths = paths,
@@ -468,5 +502,224 @@ make_gene_editing_reference_mapping <- function(original_reference,
   list(
     original = original,
     names = stats::setNames(names(original), names(sanitized))
+  )
+}
+
+# Split a gene-editing project into workflow runs that contain only the
+# reference records used by the samples in that run. The input sample files
+# are not modified; project-local CSVs are created for the workflow.
+build_gene_editing_variant_plan <- function(sample_info_files, reference_info,
+                                             references, result_path,
+                                             sample_key_col, overwrite, dry_run) {
+  projects <- names(sample_info_files)
+  planned_files <- character()
+  planned_references <- character()
+  original_references <- character()
+  reference_names_by_group <- list()
+  groups_by_project <- stats::setNames(vector("list", length(projects)), projects)
+
+  for (project in projects) {
+    sample_info <- read_sample_info_table(sample_info_files[[project]])
+    if (!sample_key_col %in% names(sample_info)) {
+      stop("Sample information for project `", project, "` is missing `",
+           sample_key_col, "` needed for reference-set grouping.",
+           call. = FALSE)
+    }
+    project_reference_info <- reference_info[[project]]
+    if (is.null(project_reference_info) ||
+        !all(c("barcode", "ref_name") %in% names(project_reference_info))) {
+      stop("Prepared gene-editing reference information for project `", project,
+           "` is missing `barcode` or `ref_name`.", call. = FALSE)
+    }
+    reference_by_key <- split(
+      as.character(project_reference_info$ref_name),
+      as.character(project_reference_info$barcode)
+    )
+    sample_keys <- trimws(as.character(sample_info[[sample_key_col]]))
+    reference_sets <- vapply(
+      sample_keys,
+      function(key) {
+        values <- reference_by_key[[key]]
+        if (is.null(values)) return(NA_character_)
+        normalize_gene_editing_reference_set(paste(values, collapse = "|"))
+      },
+      character(1)
+    )
+    if (anyNA(reference_sets) || any(!nzchar(reference_sets))) {
+      stop("Project `", project,
+           "` contains an empty `Reference_name` and cannot be grouped.",
+           call. = FALSE)
+    }
+
+    project_reference <- Biostrings::readDNAStringSet(references[[project]])
+    original_references[[project]] <- normalizePath(
+      references[[project]], mustWork = TRUE
+    )
+    available <- names(project_reference)
+    used <- unique(unlist(strsplit(reference_sets, "\\|", fixed = FALSE),
+                          use.names = FALSE))
+    missing <- setdiff(used, available)
+    if (length(missing) > 0L) {
+      stop("Project `", project,
+           "` uses reference sequence(s) not found in its FASTA: ",
+           paste(missing, collapse = ", "), call. = FALSE)
+    }
+
+    by_set <- split(seq_len(nrow(sample_info)), reference_sets)
+    group_names <- character(length(by_set))
+    group_i <- 0L
+    for (reference_set in names(by_set)) {
+      group_i <- group_i + 1L
+      execution_group <- paste0(project, "__refset_", sprintf("%02d", group_i))
+      group_names[[group_i]] <- execution_group
+      reference_names <- strsplit(reference_set, "\\|", fixed = FALSE)[[1L]]
+      reference_subset <- project_reference[reference_names]
+
+      if (isTRUE(dry_run)) {
+        group_root <- file.path(tempdir(), "ontools_gene_editing_reference_groups",
+                                execution_group)
+      } else {
+        group_root <- file.path(result_path, "reference_groups", execution_group)
+      }
+      dir.create(group_root, recursive = TRUE, showWarnings = FALSE)
+      reference_file <- file.path(group_root, "reference.fasta")
+      sample_file <- file.path(group_root, "sample_info.csv")
+      if (file.exists(reference_file) && !isTRUE(overwrite)) {
+        stop("Reference-group FASTA already exists and `overwrite` is FALSE: ",
+             reference_file, call. = FALSE)
+      }
+      if (file.exists(sample_file) && !isTRUE(overwrite)) {
+        stop("Reference-group sample sheet already exists and `overwrite` is FALSE: ",
+             sample_file, call. = FALSE)
+      }
+      Biostrings::writeXStringSet(reference_subset, filepath = reference_file,
+                                  format = "fasta")
+      utils::write.csv(sample_info[by_set[[reference_set]], , drop = FALSE],
+                       file = sample_file, row.names = FALSE, quote = TRUE)
+      planned_files[execution_group] <- sample_file
+      planned_references[execution_group] <- normalizePath(
+        reference_file, mustWork = TRUE
+      )
+      reference_names_by_group[[execution_group]] <- reference_names
+    }
+    groups_by_project[[project]] <- group_names
+  }
+
+  list(
+    sample_info_files = planned_files,
+    references = planned_references,
+    groups_by_project = groups_by_project,
+    original_references = original_references,
+    reference_names_by_group = reference_names_by_group
+  )
+}
+
+normalize_gene_editing_reference_set <- function(x) {
+  values <- trimws(unlist(strsplit(as.character(x), "\\|", fixed = FALSE),
+                          use.names = FALSE))
+  values <- unique(values[!is.na(values) & nzchar(values)])
+  if (length(values) == 0L) return(NA_character_)
+  paste(sort(values), collapse = "|")
+}
+
+finalize_gene_editing_variant_results <- function(variant_raw, variant_plan,
+                                                   projects, result_path,
+                                                   dry_run) {
+  project_values <- stats::setNames(vector("list", length(projects)), projects)
+  project_status <- data.frame(
+    group = projects,
+    status = rep("failed", length(projects)),
+    failed_step = NA_character_,
+    message = NA_character_,
+    stringsAsFactors = FALSE
+  )
+
+  for (i in seq_along(projects)) {
+    project <- projects[[i]]
+    execution_groups <- variant_plan$groups_by_project[[project]]
+    execution_rows <- match(execution_groups, variant_raw$status$group)
+    execution_status <- variant_raw$status$status[execution_rows]
+    ok <- !is.na(execution_status) & execution_status %in%
+      if (isTRUE(dry_run)) "dry_run" else "success"
+    if (!all(ok)) {
+      failed <- execution_groups[!ok]
+      project_status$failed_step[[i]] <- "reference_group_analysis"
+      project_status$message[[i]] <- paste(
+        "Reference-group workflow failed:", paste(failed, collapse = ", ")
+      )
+      next
+    }
+
+    group_results <- variant_raw$groups[execution_groups]
+    original <- Biostrings::readDNAStringSet(
+      variant_plan$original_references[[project]]
+    )
+    sanitized_names <- stats::setNames(rep(NA_character_, length(original)),
+                                       names(original))
+    for (execution_group in execution_groups) {
+      sanitized <- Biostrings::readDNAStringSet(
+        variant_raw$groups[[execution_group]]$variant_reference
+      )
+      original_names <- variant_plan$reference_names_by_group[[execution_group]]
+      if (length(sanitized) != length(original_names)) {
+        stop("Workflow reference count changed for reference group `",
+             execution_group, "` in project `", project, "`.", call. = FALSE)
+      }
+      if (!identical(unname(as.character(sanitized)),
+                     unname(as.character(original[original_names])))) {
+        stop("Workflow reference sequences changed for reference group `",
+             execution_group, "` in project `", project, "`.", call. = FALSE)
+      }
+      sanitized_names[original_names] <- names(sanitized)
+    }
+    if (anyNA(sanitized_names) || any(!nzchar(sanitized_names))) {
+      stop("Not every original reference received a sanitized name in project `",
+           project, "`.", call. = FALSE)
+    }
+    duplicate_names <- unique(sanitized_names[duplicated(sanitized_names)])
+    if (length(duplicate_names) > 0L) {
+      stop("Sanitized reference names collide in project `", project, "`: ",
+           paste(duplicate_names, collapse = ", "), call. = FALSE)
+    }
+    combined <- original
+    names(combined) <- unname(sanitized_names)
+
+    combined_file <- if (isTRUE(dry_run)) {
+      tempfile(paste0(project, "_reference_sanitized_"), fileext = ".fasta")
+    } else {
+      file.path(result_path, project, "reference_sanitized_seqID.fasta")
+    }
+    dir.create(dirname(combined_file), recursive = TRUE, showWarnings = FALSE)
+    Biostrings::writeXStringSet(combined, filepath = combined_file,
+                                format = "fasta")
+
+    bam_paths <- character()
+    for (execution_group in execution_groups) {
+      group_result <- variant_raw$groups[[execution_group]]
+      manifest <- group_result$manifest
+      bam_paths[manifest$sample_key] <- file.path(
+        group_result$paths$out_dir,
+        manifest$sample_key,
+        "alignments",
+        paste0(manifest$sample_key, ".aligned.sorted.bam")
+      )
+    }
+    manifests <- lapply(group_results, function(x) x$manifest)
+    workflows <- lapply(group_results, function(x) x$workflow)
+    project_values[[project]] <- list(
+      variant_reference = normalizePath(combined_file, mustWork = TRUE),
+      sample_bam_paths = bam_paths,
+      reference_groups = execution_groups,
+      workflow_results = group_results,
+      manifest = do.call(rbind, manifests),
+      workflow = if (length(workflows) == 1L) workflows[[1L]] else workflows
+    )
+    project_status$status[[i]] <- if (isTRUE(dry_run)) "dry_run" else "success"
+  }
+
+  list(
+    status = project_status,
+    groups = project_values,
+    execution = variant_raw
   )
 }

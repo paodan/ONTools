@@ -145,12 +145,19 @@ gene-editing workbook and reference set is project-specific.
 
 If retained rows within one project have different read-length limits, the
 widest inclusive range is used: the smallest minimum and largest maximum.
-This permits multiple edited amplicons from the same project to share one
-project-specific workflow invocation.
+Samples are then partitioned by their normalized reference-sequence set, so
+each workflow invocation sees only the references relevant to that partition.
 
 FASTQ inputs are staged as symbolic links. Original FASTQ files are never
 moved. Reference-name mapping is built from the original project FASTA and
 the workflow's sanitized FASTA before gene-editing delivery begins.
+
+Within each project, samples are grouped by their normalized
+\code{Reference_name} set. Each group is aligned against a FASTA containing only
+the references used by that group. This prevents a sample from competing
+with unrelated, highly similar references in the same project. The
+resulting sample-to-BAM mapping is retained so downstream gene-editing
+steps continue to use the correct alignment for every sample.
 }
 \examples{
 \dontrun{
