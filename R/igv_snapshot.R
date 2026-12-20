@@ -188,7 +188,11 @@ igv_snapshot <- function(genome_fasta,
 
   fasta_index <- paste0(genome_fasta, ".fai")
   fasta_index_created <- FALSE
-  if (!file.exists(fasta_index) && isTRUE(auto_index_fasta)) {
+  fasta_is_newer <- file.exists(fasta_index) &&
+    file.info(genome_fasta)$mtime > file.info(fasta_index)$mtime
+  if ((!file.exists(fasta_index) || isTRUE(fasta_is_newer)) &&
+      isTRUE(auto_index_fasta)) {
+    if (file.exists(fasta_index)) unlink(fasta_index, force = TRUE)
     if (isTRUE(quiet)) {
       suppressMessages(suppressWarnings(Rsamtools::indexFa(genome_fasta)))
     } else {

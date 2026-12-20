@@ -692,6 +692,8 @@ finalize_gene_editing_variant_results <- function(variant_raw, variant_plan,
       file.path(result_path, project, "reference_sanitized_seqID.fasta")
     }
     dir.create(dirname(combined_file), recursive = TRUE, showWarnings = FALSE)
+    stale_index <- paste0(combined_file, ".fai")
+    if (file.exists(stale_index)) unlink(stale_index, force = TRUE)
     Biostrings::writeXStringSet(combined, filepath = combined_file,
                                 format = "fasta")
 
