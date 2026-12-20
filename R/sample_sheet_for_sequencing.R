@@ -10,7 +10,7 @@
 #' while an identifier that is already `barcode01` is left unchanged.
 #'
 #' @param sample_info_sheet Path to the gene-editing Excel workbook. Its
-#'   `2_metadata` worksheet must contain `Test_Number` and `Barcode_ID`
+#'   `2_metadata` worksheet must contain `Test_number` and `Barcode_ID`
 #'   columns.
 #' @param path Directory containing the automatically generated sequencing
 #'   sample-sheet CSV. When `auto_sheet` is `NULL`, exactly one file matching
@@ -115,7 +115,7 @@ sample_sheet_for_sequencing <- function(
       call. = FALSE
     )
   }
-  required_metadata_columns <- c("Test_Number", "Barcode_ID")
+  required_metadata_columns <- c("Test_number", "Barcode_ID")
   missing_columns <- setdiff(required_metadata_columns, colnames(metadata))
   if (length(missing_columns) > 0L) {
     stop(
@@ -154,7 +154,7 @@ sample_sheet_for_sequencing <- function(
       auto_sheet_df$flow_cell_product_code[[1L]], num
     ),
     kit = rep(kit, num),
-    alias = metadata$Test_Number,
+    alias = metadata$Test_number,
     type = rep("test_sample", num),
     barcode = barcode,
     stringsAsFactors = FALSE,
