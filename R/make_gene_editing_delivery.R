@@ -52,6 +52,9 @@
 #'   must have a matching value.
 #' @param max_reads Positive number giving the maximum total number of eligible
 #'   alignments retained in each sample's subset BAM across all references.
+#' @param min_mapq Integer from 0 to 255. The minimum mapping quality used both
+#'   when creating subset BAMs and when reading alignments for editing-event
+#'   calling. Defaults to 20.
 #' @param min_event_ratio Minimum event-support percentage passed to
 #'   [run_editing_batch2()] for both output workbooks.
 #' @param min_comb_ratio Minimum variant-combination percentage used for the
@@ -159,6 +162,7 @@
 #' @export
 make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
                                       max_reads = 2500,
+                                      min_mapq = 20L,
                                       min_event_ratio = 0.5, min_comb_ratio = 0.5,
                                       upstream = 20,
                                       downstream = 20,
@@ -172,6 +176,10 @@ make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
                                       run_delivery = TRUE,
                                       igv = "/usr/local/bin/IGV_Linux_2.19.8/igv.sh"
                                       ){
+  min_mapq = validate_nonnegative_integer(min_mapq, "min_mapq")
+  if(min_mapq > 255L){
+    stop("`min_mapq` cannot exceed 255.", call. = FALSE)
+  }
   missing_col = c()
   for(mi in c("sample_id", "barcode", "ref_name", "region_start", "region_end",
               "bam_file_origin", "bam_file", "output_fastq", "reference_file", "ab1_file")){
@@ -242,7 +250,7 @@ make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
                        output_bam = sample_info$bam_file[mi],
                        reference_name = sanitized_ref_name(
                          paste(regions$ref_name, collapse = "|"), re_names),
-                       min_mapq = 20, max_reads = max_reads,
+                       min_mapq = min_mapq, max_reads = max_reads,
                        region_start = regions$region_start,
                        region_end = regions$region_end,
                        coverage = "complete",
@@ -274,7 +282,7 @@ make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
         min_comb_reads = 3,
         min_comb_ratio = c(xlsx_file_full = 0, xlsx_file_filtered = min_comb_ratio)[fi],     # Important parameter
         min_callable_reads = 20L,
-        min_mapq = 20L,
+        min_mapq = min_mapq,
         colored_xlsx = paths[[fi]], mc.cores = mc.cores)
     }
   }

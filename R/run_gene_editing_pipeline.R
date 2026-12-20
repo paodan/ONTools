@@ -48,6 +48,8 @@
 #'   plot_qc_peaks,plot_qc_igv,run_delivery Logical gene-editing step switches.
 #' @param max_reads,min_event_ratio,min_comb_ratio,upstream,downstream,mc.cores
 #'   Parameters passed to [make_gene_editing_delivery()].
+#' @param min_mapq Integer from 0 to 255. The shared minimum mapping quality
+#'   used for both subset-BAM creation and editing-event calling. Defaults to 20.
 #' @param igv Path or command used to launch IGV.
 #' @param overwrite_reference Logical. Rebuild the project reference FASTA from
 #'   its editing workbook. This defaults to `TRUE` so a rerun does not fail only
@@ -133,6 +135,7 @@ run_gene_editing_pipeline <- function(
     plot_qc_igv = TRUE,
     run_delivery = TRUE,
     max_reads = 8000,
+    min_mapq = 20L,
     min_event_ratio = 0.5,
     min_comb_ratio = 0.5,
     upstream = 20,
@@ -145,6 +148,10 @@ run_gene_editing_pipeline <- function(
     dry_run = FALSE,
     echo = TRUE) {
   barcode_column <- match.arg(barcode_column)
+  min_mapq <- validate_nonnegative_integer(min_mapq, "min_mapq")
+  if (min_mapq > 255L) {
+    stop("`min_mapq` cannot exceed 255.", call. = FALSE)
+  }
   check_dir_arg(run_path, "run_path")
   check_file_arg(sample_info_file, "sample_info_file")
   check_dir_arg(edit_info_dir, "edit_info_dir")
@@ -368,6 +375,7 @@ run_gene_editing_pipeline <- function(
         ref_all = mapping$original,
         re_names = mapping$names,
         max_reads = max_reads,
+        min_mapq = min_mapq,
         min_event_ratio = min_event_ratio,
         min_comb_ratio = min_comb_ratio,
         upstream = upstream,
