@@ -654,8 +654,14 @@ finalize_gene_editing_variant_results <- function(variant_raw, variant_plan,
     original <- Biostrings::readDNAStringSet(
       variant_plan$original_references[[project]]
     )
-    sanitized_names <- stats::setNames(rep(NA_character_, length(original)),
-                                       names(original))
+    # References not used by any sample are not present in a subgroup
+    # workflow's sanitized FASTA. Give those records deterministic safe names
+    # so the project-level mapping remains complete without aligning reads to
+    # those unused references.
+    sanitized_names <- stats::setNames(
+      sanitize_gene_editing_reference_names(names(original)),
+      names(original)
+    )
     for (execution_group in execution_groups) {
       sanitized <- Biostrings::readDNAStringSet(
         variant_raw$groups[[execution_group]]$variant_reference
@@ -671,10 +677,6 @@ finalize_gene_editing_variant_results <- function(variant_raw, variant_plan,
              execution_group, "` in project `", project, "`.", call. = FALSE)
       }
       sanitized_names[original_names] <- names(sanitized)
-    }
-    if (anyNA(sanitized_names) || any(!nzchar(sanitized_names))) {
-      stop("Not every original reference received a sanitized name in project `",
-           project, "`.", call. = FALSE)
     }
     duplicate_names <- unique(sanitized_names[duplicated(sanitized_names)])
     if (length(duplicate_names) > 0L) {
@@ -722,4 +724,11 @@ finalize_gene_editing_variant_results <- function(variant_raw, variant_plan,
     groups = project_values,
     execution = variant_raw
   )
+}
+
+sanitize_gene_editing_reference_names <- function(x) {
+  value <- gsub("[^A-Za-z0-9_.-]+", "_", trimws(as.character(x)),
+                perl = TRUE)
+  value[is.na(value) | !nzchar(value)] <- "reference"
+  value
 }
