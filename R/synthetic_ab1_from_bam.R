@@ -202,7 +202,9 @@ synthetic_ab1_from_bam <- function(consensus,
 
   pileup_text <- system2(
     pileup_call$command,
-    args = pileup_call$args,
+    # `system2()` still needs shell quoting for arguments containing spaces.
+    # This is especially important for BAM paths derived from Sample_ID.
+    args = shQuote(pileup_call$args),
     stdout = TRUE,
     stderr = stderr
   )
@@ -293,7 +295,7 @@ prepare_indexed_consensus_fasta <- function(consensus, samtools, conda_env, cond
   )
   faidx_status <- system2(
     faidx_call$command,
-    args = faidx_call$args,
+    args = shQuote(faidx_call$args),
     stdout = FALSE,
     stderr = stderr
   )

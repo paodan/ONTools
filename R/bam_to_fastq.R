@@ -160,7 +160,9 @@ bam_to_fastq <- function(bam,
   )
   status <- suppressWarnings(system2(
     execution_call$command,
-    args = execution_call$args,
+    # Quote each argument so BAM and FASTQ paths containing spaces remain one
+    # command-line argument when system2() launches the external command.
+    args = shQuote(execution_call$args),
     stdout = FALSE,
     stderr = stderr
   ))
