@@ -58,6 +58,23 @@ test_that("bam_to_fastq converts to a non-empty output", {
   expect_equal(readLines(output), c("@read1", "ACGT", "+", "!!!!"))
 })
 
+test_that("bam_to_fastq preserves spaces in BAM and FASTQ paths", {
+  spaced_dir <- file.path(tempdir(), "bam to fastq paths")
+  dir.create(spaced_dir, recursive = TRUE)
+  bam <- file.path(spaced_dir, "sample with spaces.aligned.sorted.bam")
+  output <- file.path(spaced_dir, "sample with spaces_filtered.fastq")
+  file.create(bam)
+  samtools <- make_fake_bam_to_fastq_samtools()
+
+  result <- bam_to_fastq(
+    bam, output, samtools = samtools, echo = FALSE, stderr = FALSE
+  )
+
+  expect_equal(result$status, 0L)
+  expect_true(file.exists(output))
+  expect_gt(file.info(output)$size, 0)
+})
+
 test_that("bam_to_fastq supports all read categories and optional tags", {
   bam <- tempfile(fileext = ".bam")
   output <- tempfile(fileext = ".fastq")

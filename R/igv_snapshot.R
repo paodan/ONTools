@@ -241,9 +241,14 @@ igv_snapshot <- function(genome_fasta,
     }
   }
 
-  load_command <- paste("load", bam)
+  # IGV batch commands are tokenized on whitespace. Quote filesystem paths
+  # containing spaces so that each path remains a single batch-command token.
+  load_command <- paste("load", quote_igv_batch_path(bam))
   if (!is.null(index)) {
-    load_command <- paste(load_command, paste0("index=", index))
+    load_command <- paste(
+      load_command,
+      paste0("index=", quote_igv_batch_path(index))
+    )
   }
 
   primary_filter_commands <- if (isTRUE(igv_primary_only)) {
@@ -258,8 +263,8 @@ igv_snapshot <- function(genome_fasta,
   commands <- c(
     "new",
     primary_filter_commands,
-    paste("genome", genome_fasta),
-    paste("snapshotDirectory", out_dir),
+    paste("genome", quote_igv_batch_path(genome_fasta)),
+    paste("snapshotDirectory", quote_igv_batch_path(out_dir)),
     if (!is.null(max_panel_height)) {
       paste("maxPanelHeight", max_panel_height)
     },
@@ -270,7 +275,7 @@ igv_snapshot <- function(genome_fasta,
       paste("sort", sort)
     },
     display,
-    paste("snapshot", snapshot_name),
+    paste("snapshot", quote_igv_batch_path(snapshot_name)),
     "exit"
   )
   commands <- commands[!vapply(commands, is.null, logical(1))]
@@ -349,4 +354,13 @@ has_standard_bam_index <- function(bam) {
 
 sanitize_igv_snapshot_name <- function(locus) {
   gsub("[^A-Za-z0-9_.-]+", "_", locus)
+}
+
+quote_igv_batch_path <- function(x) {
+  x <- as.character(x)
+  if (!grepl("[[:space:]]", x, perl = TRUE)) {
+    return(x)
+  }
+
+  paste0('"', gsub('"', '\\\\"', x, fixed = TRUE), '"')
 }

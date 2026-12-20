@@ -45,6 +45,35 @@ test_that("igv_snapshot writes an IGV batch file in dry-run mode", {
   expect_equal(res$snapshot, file.path(normalizePath(out_dir), "barcode09.png"))
 })
 
+test_that("igv_snapshot quotes batch paths containing spaces", {
+  root <- file.path(tempdir(), "igv paths with spaces")
+  dir.create(root, recursive = TRUE, showWarnings = FALSE)
+  ref <- file.path(root, "reference file.fasta")
+  bam <- file.path(root, "sample file.bam")
+  out_dir <- file.path(root, "snapshot output")
+  batch_file <- file.path(root, "IGV batch file.igv")
+
+  writeLines(c(">contig1", "ACGT"), ref)
+  file.create(paste0(ref, ".fai"))
+  file.create(bam)
+  file.create(paste0(bam, ".bai"))
+
+  res <- igv_snapshot(
+    genome_fasta = ref,
+    bam = bam,
+    chr = "contig1",
+    start = 1,
+    end = 4,
+    out_dir = out_dir,
+    batch_file = batch_file,
+    dry_run = TRUE
+  )
+
+  expect_true(any(grepl('^genome ".*reference file\\.fasta"$', res$commands)))
+  expect_true(any(grepl('^load ".*sample file\\.bam"$', res$commands)))
+  expect_true(any(grepl('^snapshotDirectory ".*snapshot output"$', res$commands)))
+})
+
 test_that("igv_snapshot can leave command output unsuppressed for debugging", {
   ref <- tempfile(fileext = ".fasta")
   bam <- tempfile(fileext = ".bam")
