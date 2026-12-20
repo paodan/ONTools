@@ -347,10 +347,14 @@ validate_gene_editing_sample_barcode_mapping <- function(sample_id, barcode) {
 validate_gene_editing_path_component <- function(x, name) {
   unsafe <- x %in% c(".", "..") | grepl("[/\\\\]", x)
   if (any(unsafe)) {
+    bad_rows <- which(unsafe)
+    bad_values <- paste0(
+      "row ", bad_rows, " (`", x[bad_rows], "`)",
+      collapse = ", "
+    )
     stop(
-      "`", name, "` contains unsafe path component(s) in row(s): ",
-      paste(which(unsafe), collapse = ", "),
-      ". Values must not be `.` or `..` or contain path separators.",
+      "`", name, "` contains unsafe path component(s): ", bad_values,
+      ". Values must not be `.`, `..`, or contain `/` or `\\`.",
       call. = FALSE
     )
   }
