@@ -367,6 +367,16 @@ make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
   # Save IGV figures
   if(plot_qc_igv){
     message("plot_qc_igv")
+    reference_files <- unique(sample_info$reference_file[
+      file.exists(sample_info$reference_file)
+    ])
+    for (reference_file in reference_files) {
+      ensure_igv_fasta_index(
+        genome_fasta = reference_file,
+        auto_index_fasta = TRUE,
+        quiet = TRUE
+      )
+    }
     tmp = mclapply(1:nrow(sample_info), function(i){
       if(file.exists(sample_info$bam_file[i])){
         ref_names = sanitized_ref_name(sample_info$ref_name[[i]], re_names)
@@ -379,7 +389,8 @@ make_gene_editing_delivery = function(sample_info, paths, ref_all, re_names,
                              igv = igv,
                              dry_run = F,
                              snapshot_name = paste0(sample_info$sample_id[i],"_", ci, "_primary_igv.png"),
-                             igv_primary_only = T)
+                             igv_primary_only = T,
+                             auto_index_fasta = FALSE)
         }
       }
     }, mc.cores = mc.cores)

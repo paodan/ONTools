@@ -186,33 +186,13 @@ igv_snapshot <- function(genome_fasta,
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
   out_dir <- normalizePath(out_dir, mustWork = TRUE)
 
-  fasta_index <- paste0(genome_fasta, ".fai")
-  fasta_index_created <- FALSE
-  fasta_is_newer <- file.exists(fasta_index) &&
-    file.info(genome_fasta)$mtime > file.info(fasta_index)$mtime
-  if ((!file.exists(fasta_index) || isTRUE(fasta_is_newer)) &&
-      isTRUE(auto_index_fasta)) {
-    if (file.exists(fasta_index)) unlink(fasta_index, force = TRUE)
-    if (isTRUE(quiet)) {
-      suppressMessages(suppressWarnings(Rsamtools::indexFa(genome_fasta)))
-    } else {
-      Rsamtools::indexFa(genome_fasta)
-    }
-    fasta_index_created <- file.exists(fasta_index)
-    if (!isTRUE(fasta_index_created)) {
-      stop("Failed to create FASTA index with Rsamtools::indexFa(): ",
-           fasta_index, call. = FALSE)
-    }
-  }
-
-  if (!file.exists(fasta_index)) {
-    warning(
-      "No FASTA index found at `", fasta_index,
-      "`. IGV may fail to load the reference; set `auto_index_fasta = TRUE` ",
-      "or create one with `samtools faidx`.",
-      call. = FALSE
-    )
-  }
+  index_result <- ensure_igv_fasta_index(
+    genome_fasta = genome_fasta,
+    auto_index_fasta = auto_index_fasta,
+    quiet = quiet
+  )
+  fasta_index <- index_result$fasta_index
+  fasta_index_created <- index_result$fasta_index_created
 
   if (is.null(index) && !has_standard_bam_index(bam)) {
     warning(
@@ -350,6 +330,72 @@ check_region_coordinate <- function(x, name) {
 has_standard_bam_index <- function(bam) {
   file.exists(paste0(bam, ".bai")) ||
     file.exists(sub("\\.bam$", ".bai", bam, ignore.case = TRUE))
+}
+
+ensure_igv_fasta_index <- function(genome_fasta, auto_index_fasta = TRUE,
+                                   quiet = TRUE) {
+  check_file_arg(genome_fasta, "genome_fasta")
+  check_logical_scalar(auto_index_fasta, "auto_index_fasta")
+  check_logical_scalar(quiet, "quiet")
+  genome_fasta <- normalizePath(genome_fasta, mustWork = TRUE)
+  fasta_index <- paste0(genome_fasta, ".fai")
+  fasta_is_newer <- file.exists(fasta_index) &&
+    file.info(genome_fasta)$mtime > file.info(fasta_index)$mtime
+  index_valid <- is_igv_fasta_index_valid(genome_fasta, fasta_index)
+  needs_index <- !isTRUE(index_valid) || isTRUE(fasta_is_newer)
+
+  if (isTRUE(needs_index) && !isTRUE(auto_index_fasta)) {
+    stop(
+      "FASTA index is missing, incomplete, or inconsistent with the FASTA: ",
+      fasta_index,
+      ". Rebuild it with `samtools faidx` or set `auto_index_fasta = TRUE`.",
+      call. = FALSE
+    )
+  }
+
+  fasta_index_created <- FALSE
+  if (isTRUE(needs_index)) {
+    if (file.exists(fasta_index)) unlink(fasta_index, force = TRUE)
+    if (isTRUE(quiet)) {
+      suppressMessages(suppressWarnings(Rsamtools::indexFa(genome_fasta)))
+    } else {
+      Rsamtools::indexFa(genome_fasta)
+    }
+    fasta_index_created <- file.exists(fasta_index)
+    if (!isTRUE(fasta_index_created) ||
+        !is_igv_fasta_index_valid(genome_fasta, fasta_index)) {
+      stop("Failed to create a complete FASTA index with Rsamtools::indexFa(): ",
+           fasta_index, call. = FALSE)
+    }
+  }
+
+  list(
+    fasta_index = fasta_index,
+    fasta_index_created = fasta_index_created
+  )
+}
+
+is_igv_fasta_index_valid <- function(genome_fasta, fasta_index) {
+  if (!file.exists(fasta_index) ||
+      is.na(file.info(fasta_index)$size) ||
+      file.info(fasta_index)$size <= 0) {
+    return(FALSE)
+  }
+  fasta <- tryCatch(
+    Biostrings::readDNAStringSet(genome_fasta),
+    error = function(error) NULL
+  )
+  indexed <- tryCatch(
+    as.data.frame(Rsamtools::scanFaIndex(Rsamtools::FaFile(genome_fasta))),
+    error = function(error) NULL
+  )
+  if (is.null(fasta) || is.null(indexed) || length(fasta) != nrow(indexed) ||
+      length(fasta) < 1L) {
+    return(FALSE)
+  }
+  identical(names(fasta), as.character(indexed$seqnames)) &&
+    identical(as.integer(Biostrings::width(fasta)),
+              as.integer(indexed$end - indexed$start + 1L))
 }
 
 sanitize_igv_snapshot_name <- function(locus) {

@@ -268,15 +268,63 @@ test_that("igv_snapshot creates a missing FASTA index with Rsamtools", {
   expect_true(res$fasta_index_created)
 })
 
-test_that("igv_snapshot can leave missing FASTA index as a warning", {
+test_that("igv_snapshot rebuilds an incomplete FASTA index", {
+  ref <- tempfile(fileext = ".fasta")
+  bam <- tempfile(fileext = ".bam")
+  writeLines(c(
+    ">contig1", "ACGTACGT",
+    ">contig2", "TTTT"
+  ), ref)
+  writeLines("contig1\t8\t9\t8\t9", paste0(ref, ".fai"))
+  file.create(bam)
+  file.create(paste0(bam, ".bai"))
+
+  res <- igv_snapshot(
+    genome_fasta = ref,
+    bam = bam,
+    chr = "contig2",
+    start = 1,
+    end = 4,
+    dry_run = TRUE
+  )
+
+  expect_true(res$fasta_index_created)
+  expect_equal(
+    nrow(as.data.frame(Rsamtools::scanFaIndex(Rsamtools::FaFile(ref)))),
+    2L
+  )
+  expect_true(any(res$commands == "goto contig2:1-4"))
+})
+
+test_that("igv_snapshot rejects an incomplete FASTA index when auto-indexing is disabled", {
+  ref <- tempfile(fileext = ".fasta")
+  bam <- tempfile(fileext = ".bam")
+  writeLines(c(">contig1", "ACGT", ">contig2", "TTTT"), ref)
+  writeLines("contig1\t4\t9\t4\t5", paste0(ref, ".fai"))
+  file.create(bam)
+  file.create(paste0(bam, ".bai"))
+
+  expect_error(
+    igv_snapshot(
+      genome_fasta = ref,
+      bam = bam,
+      chr = "contig1",
+      auto_index_fasta = FALSE,
+      dry_run = TRUE
+    ),
+    "incomplete, or inconsistent"
+  )
+})
+
+test_that("igv_snapshot rejects missing FASTA index when auto-indexing is disabled", {
   ref <- tempfile(fileext = ".fasta")
   bam <- tempfile(fileext = ".bam")
   writeLines(c(">contig1", "ACGTACGT"), ref)
   file.create(bam)
   file.create(paste0(bam, ".bai"))
 
-  expect_warning(
-    res <- igv_snapshot(
+  expect_error(
+    igv_snapshot(
       genome_fasta = ref,
       bam = bam,
       chr = "contig1",
@@ -285,11 +333,10 @@ test_that("igv_snapshot can leave missing FASTA index as a warning", {
       auto_index_fasta = FALSE,
       dry_run = TRUE
     ),
-    "No FASTA index"
+    "missing, incomplete, or inconsistent"
   )
 
   expect_false(file.exists(paste0(ref, ".fai")))
-  expect_false(res$fasta_index_created)
 })
 
 test_that("igv_snapshot validates inputs before writing a batch file", {
