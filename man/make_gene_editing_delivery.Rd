@@ -10,6 +10,7 @@ make_gene_editing_delivery(
   ref_all,
   re_names,
   max_reads = 2500,
+  min_mapq = 20L,
   min_event_ratio = 0.5,
   min_comb_ratio = 0.5,
   upstream = 20,
@@ -49,6 +50,10 @@ must have a matching value.}
 
 \item{max_reads}{Positive number giving the maximum total number of eligible
 alignments retained in each sample's subset BAM across all references.}
+
+\item{min_mapq}{Integer from 0 to 255. The minimum mapping quality used both
+when creating subset BAMs and when reading alignments for editing-event
+calling. Defaults to 20.}
 
 \item{min_event_ratio}{Minimum event-support percentage passed to
 \code{\link[=run_editing_batch2]{run_editing_batch2()}} for both output workbooks.}

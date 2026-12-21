@@ -35,6 +35,7 @@ run_gene_editing_pipeline(
   plot_qc_igv = TRUE,
   run_delivery = TRUE,
   max_reads = 8000,
+  min_mapq = 20L,
   min_event_ratio = 0.5,
   min_comb_ratio = 0.5,
   upstream = 20,
@@ -108,6 +109,9 @@ executed.}
 
 \item{max_reads, min_event_ratio, min_comb_ratio, upstream, downstream, mc.cores}{Parameters passed to \code{\link[=make_gene_editing_delivery]{make_gene_editing_delivery()}}.}
 
+\item{min_mapq}{Integer from 0 to 255. The shared minimum mapping quality
+used for both subset-BAM creation and editing-event calling. Defaults to 20.}
+
 \item{igv}{Path or command used to launch IGV.}
 
 \item{overwrite_reference}{Logical. Rebuild the project reference FASTA from
@@ -148,9 +152,11 @@ widest inclusive range is used: the smallest minimum and largest maximum.
 Samples are then partitioned by their normalized reference-sequence set, so
 each workflow invocation sees only the references relevant to that partition.
 
-FASTQ inputs are staged as symbolic links. Original FASTQ files are never
-moved. Reference-name mapping is built from the original project FASTA and
-the workflow's sanitized FASTA before gene-editing delivery begins.
+FASTQ inputs are staged as symbolic links for the refset workflows and are
+copied into each project's \verb{work/0_fastq_input/<Test_number>/} archive.
+Original FASTQ files are never moved. Reference-name mapping is built from
+the original project FASTA and the workflow's sanitized FASTA before
+gene-editing delivery begins.
 
 Within each project, samples are grouped by their normalized
 \code{Reference_name} set. Each group is aligned against a FASTA containing only

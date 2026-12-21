@@ -10,6 +10,7 @@ make_variant_delivery_from_fastq(
   references,
   result_path,
   delivery_path,
+  group_result_paths = NULL,
   sample_key_col = "Test_number",
   legacy_sample_key_cols = c("barcode", "Barcode_ID"),
   sample_key_pattern = "^(NS[0-9]+|barcode[0-9]+)$",
@@ -76,12 +77,18 @@ Names define analysis groups and must match \code{names(references)}.}
 \item{references}{Named character vector or named list containing one
 existing reference FASTA per analysis group.}
 
-\item{result_path}{Root directory for analysis results. Workflow output for
-group \code{x} is written to \code{result_path/x}; staged FASTQ links are written to
-\code{result_path/work/x/input_fastq}.}
+\item{result_path}{Root directory for analysis results. By default, workflow
+output for group \code{x} is written to \code{result_path/x}; when
+\code{group_result_paths} is supplied, each group is written to its mapped
+output directory. Staged FASTQ links are written below each group output's
+\code{execution/input_fastq} directory.}
 
 \item{delivery_path}{Root directory for deliveries. Group \code{x} is delivered
 below \code{delivery_path/x/variant_results}.}
+
+\item{group_result_paths}{Optional named character vector mapping each group
+name to its output directory. This is useful when groups such as
+\code{project__refset_01} must be nested below a project directory.}
 
 \item{sample_key_col}{Preferred sample-information column containing the
 sample key. Defaults to \code{"Test_number"}.}

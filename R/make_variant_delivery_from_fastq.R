@@ -20,9 +20,14 @@
 #'   Names define analysis groups and must match `names(references)`.
 #' @param references Named character vector or named list containing one
 #'   existing reference FASTA per analysis group.
-#' @param result_path Root directory for analysis results. Workflow output for
-#'   group `x` is written to `result_path/x`; staged FASTQ links are written to
-#'   `result_path/work/x/input_fastq`.
+#' @param result_path Root directory for analysis results. By default, workflow
+#'   output for group `x` is written to `result_path/x`; when
+#'   `group_result_paths` is supplied, each group is written to its mapped
+#'   output directory. Staged FASTQ links are written below each group output's
+#'   `execution/input_fastq` directory.
+#' @param group_result_paths Optional named character vector mapping each group
+#'   name to its output directory. This is useful when groups such as
+#'   `project__refset_01` must be nested below a project directory.
 #' @param delivery_path Root directory for deliveries. Group `x` is delivered
 #'   below `delivery_path/x/variant_results`.
 #' @param sample_key_col Preferred sample-information column containing the
@@ -124,6 +129,7 @@ make_variant_delivery_from_fastq <- function(
     references,
     result_path,
     delivery_path,
+    group_result_paths = NULL,
     sample_key_col = "Test_number",
     legacy_sample_key_cols = c("barcode", "Barcode_ID"),
     sample_key_pattern = "^(NS[0-9]+|barcode[0-9]+)$",
@@ -225,6 +231,22 @@ make_variant_delivery_from_fastq <- function(
   }
   references <- references[groups]
 
+  nested_group_paths <- !is.null(group_result_paths)
+  if (is.null(group_result_paths)) {
+    group_result_paths <- stats::setNames(
+      file.path(result_path, groups), groups
+    )
+  } else {
+    if (!is.character(group_result_paths) ||
+        is.null(names(group_result_paths)) ||
+        !setequal(names(group_result_paths), groups) ||
+        anyNA(group_result_paths) || any(!nzchar(group_result_paths))) {
+      stop("`group_result_paths` must be a named path for every analysis group.",
+           call. = FALSE)
+    }
+    group_result_paths <- group_result_paths[groups]
+  }
+
   if (!isTRUE(dry_run)) {
     dir.create(result_path, recursive = TRUE, showWarnings = FALSE)
     dir.create(delivery_path, recursive = TRUE, showWarnings = FALSE)
@@ -253,11 +275,15 @@ make_variant_delivery_from_fastq <- function(
       sample_info, min_read_length_col, max_read_length_col, group
     )
     paths <- list(
-      stage_dir = file.path(result_path, "work", group, "input_fastq"),
-      out_dir = file.path(result_path, group),
+      stage_dir = if (isTRUE(nested_group_paths)) {
+        file.path(group_result_paths[[group]], "execution", "input_fastq")
+      } else {
+        file.path(result_path, "work", group, "input_fastq")
+      },
+      out_dir = group_result_paths[[group]],
       delivery_dir = file.path(delivery_path, group, "variant_results"),
-      source_qc_dir = file.path(result_path, group, "qc_source"),
-      filtered_qc_dir = file.path(result_path, group, "qc_filtered")
+      source_qc_dir = file.path(group_result_paths[[group]], "qc_source"),
+      filtered_qc_dir = file.path(group_result_paths[[group]], "qc_filtered")
     )
     manifest <- stage_variant_fastqs_by_sample_key(
       fastq_dir = fastq_dir,

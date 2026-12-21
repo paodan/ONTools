@@ -77,9 +77,11 @@
 #' Samples are then partitioned by their normalized reference-sequence set, so
 #' each workflow invocation sees only the references relevant to that partition.
 #'
-#' FASTQ inputs are staged as symbolic links. Original FASTQ files are never
-#' moved. Reference-name mapping is built from the original project FASTA and
-#' the workflow's sanitized FASTA before gene-editing delivery begins.
+#' FASTQ inputs are staged as symbolic links for the refset workflows and are
+#' copied into each project's `work/0_fastq_input/<Test_number>/` archive.
+#' Original FASTQ files are never moved. Reference-name mapping is built from
+#' the original project FASTA and the workflow's sanitized FASTA before
+#' gene-editing delivery begins.
 #'
 #' Within each project, samples are grouped by their normalized
 #' `Reference_name` set. Each group is aligned against a FASTA containing only
@@ -275,12 +277,32 @@ run_gene_editing_pipeline <- function(
     dry_run = dry_run
   )
 
+  refset_result_paths <- do.call(c, unname(lapply(
+    names(variant_plan$groups_by_project),
+    function(project) {
+      groups <- variant_plan$groups_by_project[[project]]
+      stats::setNames(file.path(result_path, project, groups), groups)
+    }
+  )))
+
+  if (!isTRUE(dry_run)) {
+    for (project in projects) {
+      copy_gene_editing_project_input_fastqs_from_dir(
+        project_path = file.path(result_path, project),
+        fastq_dir = fastq_dir,
+        sample_keys = as.character(prepared$data[[project]][[barcode_column]]),
+        overwrite = overwrite
+      )
+    }
+  }
+
   variant_raw <- make_variant_delivery_from_fastq(
     fastq_dir = fastq_dir,
     sample_info_files = variant_plan$sample_info_files,
     references = variant_plan$references,
     result_path = result_path,
     delivery_path = delivery_path,
+    group_result_paths = refset_result_paths,
     sample_key_col = barcode_column,
     sample_key_pattern = sample_key_pattern,
     min_read_qual = min_read_qual,
@@ -305,6 +327,18 @@ run_gene_editing_pipeline <- function(
     result_path = result_path,
     dry_run = dry_run
   )
+
+  if (!isTRUE(dry_run)) {
+    for (project in projects) {
+      project_status_index <- match(project, variant$status$group)
+      if (identical(variant$status$status[[project_status_index]], "success")) {
+        write_gene_editing_project_readme(
+          project_path = file.path(result_path, project),
+          project = project
+        )
+      }
+    }
+  }
 
   gene_results <- stats::setNames(vector("list", length(projects)), projects)
   status <- data.frame(
@@ -453,6 +487,170 @@ widen_gene_editing_read_limits <- function(prepared) {
   prepared
 }
 
+copy_gene_editing_project_input_fastqs_from_dir <- function(project_path,
+                                                             fastq_dir,
+                                                             sample_keys,
+                                                             overwrite = FALSE) {
+  check_scalar_character(fastq_dir, "fastq_dir")
+  sample_keys <- as.character(sample_keys)
+  if (length(sample_keys) < 1L || anyNA(sample_keys) ||
+      any(!nzchar(sample_keys))) {
+    stop("`sample_keys` must contain at least one non-empty sample key.",
+         call. = FALSE)
+  }
+  sample_keys <- unique(sample_keys)
+  rows <- lapply(sample_keys, function(sample_key) {
+    sources <- find_variant_sample_fastqs(fastq_dir, sample_key)
+    if (length(sources) != 1L) {
+      stop("Expected exactly one input FASTQ for sample `", sample_key,
+           "`, found ", length(sources), ".", call. = FALSE)
+    }
+    data.frame(
+      sample_key = sample_key,
+      source = sources[[1L]],
+      stringsAsFactors = FALSE
+    )
+  })
+  copy_gene_editing_project_input_fastqs(
+    project_path = project_path,
+    manifest = do.call(rbind, rows),
+    overwrite = overwrite
+  )
+}
+
+copy_gene_editing_project_input_fastqs <- function(project_path, manifest,
+                                                    overwrite = FALSE) {
+  check_scalar_character(project_path, "project_path")
+  check_logical_scalar(overwrite, "overwrite")
+  required <- c("sample_key", "source")
+  if (!is.data.frame(manifest) || !all(required %in% names(manifest))) {
+    stop("`manifest` must contain `sample_key` and `source` columns.",
+         call. = FALSE)
+  }
+  if (nrow(manifest) < 1L) {
+    return(data.frame())
+  }
+
+  sample_keys <- as.character(manifest$sample_key)
+  sources <- as.character(manifest$source)
+  if (anyNA(sample_keys) || any(!nzchar(sample_keys)) ||
+      anyNA(sources) || any(!nzchar(sources))) {
+    stop("Input FASTQ manifest contains an empty sample key or source path.",
+         call. = FALSE)
+  }
+  duplicate_samples <- unique(sample_keys[duplicated(sample_keys)])
+  if (length(duplicate_samples) > 0L) {
+    stop(
+      "More than one input FASTQ was found for sample(s) ",
+      paste(duplicate_samples, collapse = ", "),
+      ". The project-level archive requires one file at `Test_number/Test_number.fastq.gz`.",
+      call. = FALSE
+    )
+  }
+
+  rows <- vector("list", nrow(manifest))
+  for (i in seq_len(nrow(manifest))) {
+    source <- normalizePath(sources[[i]], mustWork = TRUE)
+    sample_key <- sample_keys[[i]]
+    target <- file.path(
+      project_path, "work", "0_fastq_input", sample_key,
+      paste0(sample_key, ".fastq.gz")
+    )
+    dir.create(dirname(target), recursive = TRUE, showWarnings = FALSE)
+
+    source_size <- unname(file.info(source)$size)
+    if (file.exists(target)) {
+      target_size <- unname(file.info(target)$size)
+      if (identical(source_size, target_size)) {
+        copied <- FALSE
+      } else if (isTRUE(overwrite)) {
+        copied <- file.copy(source, target, overwrite = TRUE)
+      } else {
+        stop("Input FASTQ archive already exists with a different size: ",
+             target, call. = FALSE)
+      }
+    } else {
+      copied <- file.copy(source, target, overwrite = FALSE)
+    }
+    if (!isTRUE(copied) && !file.exists(target)) {
+      stop("Failed to copy input FASTQ to: ", target, call. = FALSE)
+    }
+    target_size <- unname(file.info(target)$size)
+    if (!identical(source_size, target_size)) {
+      stop("Copied input FASTQ size does not match source: ", target,
+           call. = FALSE)
+    }
+    rows[[i]] <- data.frame(
+      sample_key = sample_key,
+      source = source,
+      copied_fastq = normalizePath(target, mustWork = TRUE),
+      source_size = source_size,
+      stringsAsFactors = FALSE
+    )
+  }
+
+  manifest_out <- do.call(rbind, rows)
+  utils::write.csv(
+    manifest_out,
+    file = file.path(project_path, "work", "0_fastq_input",
+                     "fastq_input_manifest.csv"),
+    row.names = FALSE,
+    quote = TRUE
+  )
+  manifest_out
+}
+
+write_gene_editing_project_readme <- function(project_path, project) {
+  check_scalar_character(project_path, "project_path")
+  check_scalar_character(project, "project")
+  dir.create(project_path, recursive = TRUE, showWarnings = FALSE)
+
+  refset_dirs <- list.dirs(project_path, recursive = FALSE, full.names = FALSE)
+  refset_dirs <- refset_dirs[startsWith(refset_dirs, paste0(project, "__refset_"))]
+  refset_lines <- if (length(refset_dirs) > 0L) {
+    paste0("- ", sort(refset_dirs), "/：该参考序列子集的独立比对工作流结果。")
+  } else {
+    "- project__refset_XX/：每个参考序列子集的独立比对工作流结果。"
+  }
+
+  lines <- c(
+    paste0("基因编辑项目工作目录说明：", project),
+    "",
+    "本目录保存项目级结果和按参考序列子集拆分后的中间结果。",
+    "最终交付文件位于独立的 delivery 路径，不包含在本目录中。",
+    "",
+    "一、参考序列",
+    "- reference_sanitized_seqID.fasta：项目级完整参考序列。",
+    "- reference_sanitized_seqID.fasta.fai：上述 FASTA 的索引文件。",
+    "",
+    "二、参考序列子集工作流",
+    refset_lines,
+    "每个 refset 只使用该子集包含的参考序列进行比对，避免样本与无关的相似参考序列竞争。",
+    "",
+    "三、项目级 work 目录",
+    "- work/0_fastq_input/：项目最初输入的 FASTQ 文件，未经过本项目 BAM 筛选。",
+    "  文件按 Test_number/Test_number.fastq.gz 保存，目录中同时包含 fastq_input_manifest.csv。",
+    "- work/0_fastq/：从经过筛选的 BAM 中重新提取的 FASTQ 文件。",
+    "  这些 reads 已受到比对质量、参考序列区域、primary alignment 等条件的影响。",
+    "- work/Bam/：项目样本的 BAM 和 BAM 索引文件。",
+    "- work/Ab1/：根据 BAM 和参考序列生成的 AB1 格式峰图文件。",
+    "- work/event_cache/：编辑事件分析产生的缓存文件。",
+    "- work/QC/：项目级质量控制结果。",
+    "  - work/QC/Read_length/：FASTQ reads 长度分布图。",
+    "  - work/QC/IGV/：IGV 比对截图。",
+    "- work/variant_table_full.xlsx：未应用组合事件过滤的编辑结果表。",
+    "- work/variant_table_filtered.xlsx：应用编辑事件过滤条件后的编辑结果表。",
+    "",
+    "四、结果与可追溯性",
+    "BAM、FASTQ、QC 图和编辑结果表应通过样本名及 refset 关系进行对应。",
+    "不同 refset 的 BAM 不应在未检查参考序列字典兼容性的情况下直接合并。"
+  )
+
+  readme <- file.path(project_path, "README.txt")
+  writeLines(lines, readme, useBytes = TRUE)
+  normalizePath(readme, mustWork = TRUE)
+}
+
 match_gene_editing_workbooks <- function(edit_info_dir, projects, pattern) {
   candidates <- list.files(
     edit_info_dir, pattern = pattern, full.names = TRUE, ignore.case = TRUE
@@ -587,7 +785,7 @@ build_gene_editing_variant_plan <- function(sample_info_files, reference_info,
         group_root <- file.path(tempdir(), "ontools_gene_editing_reference_groups",
                                 execution_group)
       } else {
-        group_root <- file.path(result_path, "reference_groups", execution_group)
+        group_root <- file.path(result_path, project, execution_group)
       }
       dir.create(group_root, recursive = TRUE, showWarnings = FALSE)
       reference_file <- file.path(group_root, "reference.fasta")

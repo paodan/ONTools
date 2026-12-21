@@ -7,6 +7,8 @@ test_that("standard_paths returns the documented standard layout", {
 
   expect_equal(paths$input_path_root, "analysis/run01")
   expect_equal(paths$work_path, file.path("analysis/run01", "work"))
+  expect_equal(paths$work_fastq_input_path,
+               file.path("analysis/run01", "work", "0_fastq_input"))
   expect_equal(paths$work_bam_path, file.path("analysis/run01", "work", "Bam"))
   expect_equal(paths$work_fastq_path, file.path("analysis/run01", "work", "0_fastq"))
   expect_equal(paths$work_qc_path, file.path("analysis/run01", "work", "QC"))

@@ -177,3 +177,49 @@ test_that("run_gene_editing_pipeline requires one editing workbook per retained 
     "No gene-editing workbook"
   )
 })
+
+test_that("write_gene_editing_project_readme documents project outputs", {
+  project_path <- tempfile("gene-editing-project-")
+  dir.create(project_path, recursive = TRUE)
+  dir.create(file.path(project_path, "PM001NS__refset_01"))
+
+  readme <- ONTools:::write_gene_editing_project_readme(
+    project_path = project_path,
+    project = "PM001NS"
+  )
+  contents <- readLines(readme, warn = FALSE)
+
+  expect_true(file.exists(readme))
+  expect_true(any(grepl("PM001NS__refset_01", contents, fixed = TRUE)))
+  expect_true(any(grepl("work/0_fastq_input/", contents, fixed = TRUE)))
+  expect_true(any(grepl("work/0_fastq/", contents, fixed = TRUE)))
+  expect_true(any(grepl("从经过筛选的 BAM 中重新提取", contents, fixed = TRUE)))
+})
+
+test_that("project input FASTQ files are copied in Test_number layout", {
+  project_path <- tempfile("gene-editing-project-")
+  source <- tempfile(fileext = ".fastq.gz")
+  writeBin(charToRaw("fastq-content"), source)
+
+  manifest <- data.frame(
+    sample_key = "NS202612180111",
+    source = source,
+    stringsAsFactors = FALSE
+  )
+  copied <- ONTools:::copy_gene_editing_project_input_fastqs(
+    project_path = project_path,
+    manifest = manifest,
+    overwrite = FALSE
+  )
+  target <- file.path(
+    project_path, "work", "0_fastq_input", "NS202612180111",
+    "NS202612180111.fastq.gz"
+  )
+
+  expect_true(file.exists(target))
+  expect_equal(file.info(target)$size, file.info(source)$size)
+  expect_equal(copied$copied_fastq, normalizePath(target, mustWork = TRUE))
+  expect_true(file.exists(file.path(
+    project_path, "work", "0_fastq_input", "fastq_input_manifest.csv"
+  )))
+})

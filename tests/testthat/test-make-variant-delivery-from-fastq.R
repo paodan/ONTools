@@ -63,6 +63,52 @@ test_that("make_variant_delivery_from_fastq stages Test_number inputs without re
   )
 })
 
+test_that("make_variant_delivery_from_fastq supports project-nested refset outputs", {
+  fastq_root <- tempfile("nested-refset-fastq-")
+  result_root <- tempfile("nested-refset-results-")
+  delivery_root <- tempfile("nested-refset-delivery-")
+  dir.create(fastq_root)
+  key <- "NS202611240136"
+  write_variant_from_fastq_test_file(
+    file.path(fastq_root, key, paste0(key, ".fastq.gz"))
+  )
+  sample_file <- tempfile(fileext = ".csv")
+  utils::write.csv(
+    data.frame(
+      Test_number = key,
+      Min_Read_Length = 100,
+      Max_Read_Length = 1000
+    ),
+    sample_file,
+    row.names = FALSE
+  )
+  reference <- tempfile(fileext = ".fa")
+  writeLines(c(">amp1", "ACGTACGT"), reference)
+  refset_root <- file.path(result_root, "PM001", "PM001__refset_01")
+
+  result <- make_variant_delivery_from_fastq(
+    fastq_dir = fastq_root,
+    sample_info_files = c(PM001__refset_01 = sample_file),
+    references = c(PM001__refset_01 = reference),
+    result_path = result_root,
+    delivery_path = delivery_root,
+    group_result_paths = c(PM001__refset_01 = refset_root),
+    run_source_qc = FALSE,
+    run_filtered_qc = FALSE,
+    run_igv = FALSE,
+    make_ab1 = FALSE,
+    collect_results = FALSE,
+    dry_run = TRUE,
+    echo = FALSE
+  )
+
+  expect_match(
+    result$groups$PM001__refset_01$workflow$command_string,
+    file.path(refset_root, "execution", "input_fastq"),
+    fixed = TRUE
+  )
+})
+
 test_that("make_variant_delivery_from_fastq creates symbolic links", {
   skip_if(.Platform$OS.type == "windows")
   fastq_root <- tempfile("test-number-fastq-")

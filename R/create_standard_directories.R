@@ -90,6 +90,7 @@ create_standard_directories <- function(paths,
 
   work_names <- c(
     "work_path",
+    "work_fastq_input_path",
     "work_bam_path",
     "work_fastq_path",
     "work_qc_path",

@@ -15,7 +15,7 @@ sample_sheet_for_sequencing(
 }
 \arguments{
 \item{sample_info_sheet}{Path to the gene-editing Excel workbook. Its
-\verb{2_metadata} worksheet must contain \code{Test_Number} and \code{Barcode_ID}
+\verb{2_metadata} worksheet must contain \code{Test_number} and \code{Barcode_ID}
 columns.}
 
 \item{path}{Directory containing the automatically generated sequencing

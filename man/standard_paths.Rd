@@ -35,15 +35,16 @@ name. Names that duplicate one of the standard path names are rejected.}
 A named list containing:
 \itemize{
 \item \code{input_path_root};
-\item \code{work_path}, \code{work_bam_path}, \code{work_fastq_path}, \code{work_qc_path}, and
-\code{work_ab1_path};
+\item \code{work_path}, \code{work_fastq_input_path}, \code{work_bam_path}, \code{work_fastq_path},
+\code{work_qc_path}, and \code{work_ab1_path};
 \item \code{delivery_path_root}, \code{delivery_folder}, and \code{delivery_path};
 \item \code{delivery_bam_path}, \code{delivery_fastq_path}, \code{delivery_qc_path}, and
 \code{delivery_ab1_path};
 \item any additional named paths supplied through \code{...}.
 }
 
-The standard subdirectory names are \code{Bam}, \verb{0_fastq}, \code{QC}, and \code{Ab1}.
+The standard subdirectory names are \verb{0_fastq_input}, \code{Bam}, \verb{0_fastq}, \code{QC},
+and \code{Ab1}.
 }
 \description{
 \code{standard_paths()} centralizes the directory layout shared by ONTools

@@ -22,14 +22,15 @@
 #' @return A named list containing:
 #'
 #' * `input_path_root`;
-#' * `work_path`, `work_bam_path`, `work_fastq_path`, `work_qc_path`, and
-#'   `work_ab1_path`;
+#' * `work_path`, `work_fastq_input_path`, `work_bam_path`, `work_fastq_path`,
+#'   `work_qc_path`, and `work_ab1_path`;
 #' * `delivery_path_root`, `delivery_folder`, and `delivery_path`;
 #' * `delivery_bam_path`, `delivery_fastq_path`, `delivery_qc_path`, and
 #'   `delivery_ab1_path`;
 #' * any additional named paths supplied through `...`.
 #'
-#' The standard subdirectory names are `Bam`, `0_fastq`, `QC`, and `Ab1`.
+#' The standard subdirectory names are `0_fastq_input`, `Bam`, `0_fastq`, `QC`,
+#' and `Ab1`.
 #'
 #' @details
 #' Keeping path construction separate from directory creation makes the result
@@ -71,6 +72,7 @@ standard_paths <- function(input_path_root,
   paths <- list(
     input_path_root = input_path_root,
     work_path = work_path,
+    work_fastq_input_path = file.path(work_path, "0_fastq_input"),
     work_bam_path = file.path(work_path, "Bam"),
     work_fastq_path = file.path(work_path, "0_fastq"),
     work_qc_path = file.path(work_path, "QC"),
